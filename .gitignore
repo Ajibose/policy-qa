@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+.cache/
+*.log
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+
+# Secret files
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+client_secret*.json
+*credentials*.json
+service-account*.json
+secrets.*
+
+# AI assistant files (local only)
+CLAUDE.md
+.claude/

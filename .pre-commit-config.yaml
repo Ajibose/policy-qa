@@ -1,0 +1,26 @@
+# Hooks that can modify files exclude policies/ and docs/API_CONTRACT.md,
+# which must stay byte-identical to the originals.
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+        exclude: ^(policies/|docs/API_CONTRACT\.md$)
+      - id: ruff-format
+        exclude: ^(policies/|docs/API_CONTRACT\.md$)
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-added-large-files
+      - id: end-of-file-fixer
+        exclude: ^(policies/|docs/API_CONTRACT\.md$)
+      - id: trailing-whitespace
+        exclude: ^(policies/|docs/API_CONTRACT\.md$)
+      - id: detect-private-key
+      - id: check-yaml
