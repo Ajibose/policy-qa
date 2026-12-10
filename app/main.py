@@ -17,4 +17,9 @@ app = FastAPI(title="Company Policy Q&A Assistant", version="0.1.0")
 
 @app.get("/health")
 def health() -> dict[str, str]:
+    """Report that the service is up.
+
+    Returns:
+        Always {"status": "ok"}; it does not check the index or the language model.
+    """
     return {"status": "ok"}

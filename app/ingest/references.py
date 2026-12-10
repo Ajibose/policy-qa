@@ -18,6 +18,7 @@ POLICY_CODE = re.compile(r"\b[A-Z]{2,5}-\d{1,4}\b")
 
 
 def _title_pattern(title: str) -> re.Pattern[str]:
+    """Case-insensitive whole-phrase pattern for title, allowing any whitespace between words."""
     words = [re.escape(word) for word in title.split()]
     return re.compile(r"(?<!\w)" + r"\s+".join(words) + r"(?!\w)", re.IGNORECASE)
 
@@ -26,6 +27,14 @@ class ReferenceResolver:
     """Maps policy codes (from header metadata) and H1 titles to doc_ids, and finds them in text."""
 
     def __init__(self, documents: Iterable["Document"]) -> None:
+        """Index the policy codes and H1 titles of documents.
+
+        When two documents share a policy code, the first keeps it and a warning is logged. Documents
+        without an H1 are not matched by title, since their title is derived from the file name.
+
+        Args:
+            documents: Every document that may be referenced.
+        """
         self._by_code: dict[str, str] = {}
         self._titles: list[tuple[re.Pattern[str], str]] = []
         self._warned: set[tuple[str, str]] = set()
@@ -46,10 +55,22 @@ class ReferenceResolver:
 
     @property
     def codes(self) -> dict[str, str]:
+        """A copy of the policy code -> doc_id map."""
         return dict(self._by_code)
 
     def find(self, doc_id: str, text: str) -> tuple[str, ...]:
-        """doc_ids referenced in text by code or exact title, in order of first mention, except doc_id."""
+        """Find the documents that text refers to by policy code or exact title.
+
+        Titles match case-insensitively as whole words, with any whitespace between words. Unknown codes
+        are ignored, with one warning per (doc_id, code).
+
+        Args:
+            doc_id: The document text belongs to; it is never returned.
+            text: The text to search.
+
+        Returns:
+            Distinct doc_ids in order of first mention.
+        """
         hits: list[tuple[int, str]] = []
         for match in POLICY_CODE.finditer(text):
             code = match.group()

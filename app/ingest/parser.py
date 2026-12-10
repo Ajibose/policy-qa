@@ -26,7 +26,14 @@ class CorpusError(RuntimeError):
 
 
 def strip_inline_markdown(text: str) -> str:
-    """Remove inline Markdown markers: links/images keep their text; **, __, `, * and _ emphasis go."""
+    """Remove inline Markdown markers: links/images keep their text; **, __, `, * and _ emphasis go.
+
+    Args:
+        text: One line of Markdown.
+
+    Returns:
+        The text without the markers, stripped of surrounding whitespace.
+    """
     text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", text)
     text = re.sub(r"\*\*|__|`", "", text)
     text = re.sub(r"(?<!\w)[*_](?=\S)|(?<=\S)[*_](?!\w)", "", text)
@@ -47,18 +54,38 @@ def _trim(raw: str, start: int, end: int) -> tuple[int, int]:
 
 
 def readable_title(doc_id: str) -> str:
-    """'01_annual_leave_policy' -> 'Annual Leave Policy' (used when a document has no H1)."""
+    """Turn a doc_id into a title, for documents without an H1.
+
+    Example: '01_annual_leave_policy' -> 'Annual Leave Policy'.
+
+    Args:
+        doc_id: The file name without ".md".
+
+    Returns:
+        The words without a leading number, each capitalised; doc_id itself if no words remain.
+    """
     words = re.sub(r"^\d+[_\-\s]*", "", doc_id).replace("_", " ").replace("-", " ").split()
     return " ".join(word[:1].upper() + word[1:] for word in words) or doc_id
 
 
 def _field(pattern: re.Pattern[str], text: str) -> str | None:
+    """Group 1 of the first match of pattern in text, stripped, or None."""
     match = pattern.search(text)
     return match.group(1).strip() if match else None
 
 
 def parse_metadata(header_text: str) -> dict[str, str | None]:
-    """Tolerant extraction of policy code, version, effective date (as written) and owner."""
+    """Extract policy code, version, effective date and owner from a header block.
+
+    Matching is tolerant of separators (·, |, •, ;) and bold markers, and fields may appear in any order.
+
+    Args:
+        header_text: The header block as written in the file.
+
+    Returns:
+        A dict with keys policy_code, version, effective_date and owner. A value is None when the field
+        is not found; effective_date is kept as written, not parsed into a date.
+    """
     return {
         "policy_code": _field(_CODE, header_text),
         "version": _field(_VERSION, header_text),
@@ -68,6 +95,20 @@ def parse_metadata(header_text: str) -> dict[str, str | None]:
 
 
 def parse_document(raw: str, doc_id: str, source_path: Path) -> Document:
+    """Find the title, header block, metadata and top-level sections of one policy file.
+
+    The title is the first H1; each "## " heading after it starts a section. With sections, the header
+    is everything between the H1 and the first section. Without sections, the first paragraph is the
+    header only if it contains recognisable metadata, and the rest becomes body_span.
+
+    Args:
+        raw: The full decoded file text.
+        doc_id: The file name without ".md".
+        source_path: Where the file was read from.
+
+    Returns:
+        The parsed Document. Every span in it is an offset pair into raw.
+    """
     h1 = _H1.search(raw)
     if h1:
         title = strip_inline_markdown(h1.group(1)) or readable_title(doc_id)
@@ -119,7 +160,18 @@ def parse_document(raw: str, doc_id: str, source_path: Path) -> Document:
 
 
 def load_corpus(policy_dir: Path) -> list[Document]:
-    """Parse every *.md file directly in policy_dir (sorted by name). Other files are logged and ignored."""
+    """Parse every *.md file directly in policy_dir. Other files are logged and ignored.
+
+    Args:
+        policy_dir: Folder holding the policy files. Subfolders are not searched.
+
+    Returns:
+        One Document per .md file, sorted by file name.
+
+    Raises:
+        CorpusError: If the folder does not exist or holds no .md files.
+        UnicodeDecodeError: If a policy file is not valid UTF-8.
+    """
     policy_dir = Path(policy_dir)
     if not policy_dir.is_dir():
         raise CorpusError(f"policy directory not found: {policy_dir}")

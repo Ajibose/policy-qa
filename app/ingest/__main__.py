@@ -13,6 +13,13 @@ from app.ingest import build_chunks, load_corpus
 
 
 def main(argv: list[str] | None = None) -> None:
+    """Load the corpus, chunk it and print one line per chunk followed by per-document totals.
+
+    Command-line flags override the chunking settings from the environment for this run only.
+
+    Args:
+        argv: Command-line arguments without the program name. Defaults to sys.argv[1:].
+    """
     settings = get_settings()
     arg_parser = argparse.ArgumentParser(prog="python -m app.ingest", description=__doc__)
     arg_parser.add_argument("--strategy", choices=["structure", "size"], default=None)

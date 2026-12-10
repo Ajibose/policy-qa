@@ -17,6 +17,14 @@ class ChunkingConfig:
     """Every setting that changes the chunks.
 
     as_dict() covers all of them, so a fingerprint built from it changes whenever the chunks can change.
+
+    Attributes:
+        strategy: "structure" (one chunk per section) or "size" (fixed word windows, a baseline).
+        prefix: Whether search_text starts with the document title, policy code and heading.
+        cite_header: Whether the header block becomes its own citable chunk (section "0").
+        max_section_words: Sections longer than this are split into windows of at most this many words.
+        window_words: Window size for the size strategy and for documents without sections.
+        overlap_words: Words repeated between consecutive windows.
     """
 
     strategy: ChunkingStrategy = "structure"
@@ -27,6 +35,12 @@ class ChunkingConfig:
     overlap_words: int = 20
 
     def __post_init__(self) -> None:
+        """Reject settings that cannot produce chunks.
+
+        Raises:
+            ValueError: If the strategy is unknown, a window size is below 1, or the overlap is negative
+                or not smaller than both window sizes.
+        """
         if self.strategy not in ("structure", "size"):
             raise ValueError(f"unknown chunking strategy: {self.strategy!r}")
         if self.max_section_words < 1 or self.window_words < 1:
@@ -35,10 +49,17 @@ class ChunkingConfig:
             raise ValueError("CHUNK_OVERLAP_WORDS must be >= 0 and smaller than the window sizes")
 
     def as_dict(self) -> dict[str, object]:
+        """Return every field as a plain dict, suitable for logging and fingerprinting."""
         return asdict(self)
 
 
 class Settings(BaseSettings):
+    """Service settings, read from environment variables, then from .env in the project root.
+
+    Field names map to upper-case variable names (port -> PORT). Unknown variables are ignored.
+    Relative paths are not resolved here; the defaults are absolute paths under the project root.
+    """
+
     model_config = SettingsConfigDict(
         env_file=PROJECT_ROOT / ".env",
         env_file_encoding="utf-8",
@@ -61,6 +82,11 @@ class Settings(BaseSettings):
 
     @property
     def chunking(self) -> ChunkingConfig:
+        """The chunking settings as a validated ChunkingConfig.
+
+        Raises:
+            ValueError: If the combination of chunking settings is invalid.
+        """
         return ChunkingConfig(
             strategy=self.chunking_strategy,
             prefix=self.chunk_prefix,
@@ -73,4 +99,5 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
+    """Return the process-wide settings, read from the environment on the first call and cached."""
     return Settings()

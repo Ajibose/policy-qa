@@ -6,6 +6,7 @@ from app.config import get_settings
 
 
 def main() -> None:
+    """Start the API server with uvicorn, using HOST, PORT and LOG_LEVEL from the settings."""
     settings = get_settings()
     uvicorn.run(
         "app.main:app",

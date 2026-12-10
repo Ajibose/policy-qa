@@ -62,6 +62,7 @@ class Document:
 
     @property
     def has_h1(self) -> bool:
+        """Whether the file has an H1 line, i.e. the title was read from the file, not from doc_id."""
         return self.content_start > 0
 
 
@@ -90,4 +91,5 @@ class Chunk:
 
     @property
     def word_count(self) -> int:
+        """Number of whitespace-separated tokens in text (not in search_text)."""
         return len(self.text.split())

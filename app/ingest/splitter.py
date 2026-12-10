@@ -29,7 +29,7 @@ _ABBREVIATIONS = frozenset(
 
 
 def count_words(text: str) -> int:
-    """Words are whitespace-separated tokens."""
+    """Count whitespace-separated tokens in text."""
     return len(text.split())
 
 
@@ -66,6 +66,7 @@ def _blocks(raw: str, start: int, end: int) -> list[tuple[int, int, bool]]:
 
 
 def _is_abbreviation(raw: str, unit_start: int, period: int) -> bool:
+    """Whether the period at raw[period] ends a known abbreviation such as "e.g." rather than a sentence."""
     token_start = period
     while token_start > unit_start and not raw[token_start - 1].isspace():
         token_start -= 1
@@ -74,6 +75,7 @@ def _is_abbreviation(raw: str, unit_start: int, period: int) -> bool:
 
 
 def _sentences(raw: str, start: int, end: int) -> list[Span]:
+    """Split one paragraph or list item into sentence spans; whitespace between sentences is dropped."""
     units: list[Span] = []
     cursor = start
     marker = _LIST_MARKER.match(raw, start, end)  # "1. " of an ordered list item is not a sentence end
@@ -90,7 +92,17 @@ def _sentences(raw: str, start: int, end: int) -> list[Span]:
 
 
 def split_units(raw: str, start: int, end: int) -> list[Span]:
-    """Cut raw[start:end] into units (exact, non-overlapping, ordered (start, end) spans)."""
+    """Cut raw[start:end] into units: heading lines, then sentences of paragraphs and list items.
+
+    Args:
+        raw: The full source text.
+        start: Start offset of the span to cut.
+        end: End offset of the span to cut.
+
+    Returns:
+        Ordered, non-overlapping (start, end) spans into raw. Blank lines and the whitespace between
+        sentences fall outside every unit.
+    """
     units: list[Span] = []
     for block_start, block_end, is_heading in _blocks(raw, start, end):
         if is_heading:
@@ -101,7 +113,20 @@ def split_units(raw: str, start: int, end: int) -> list[Span]:
 
 
 def pack_windows(raw: str, units: list[Span], max_words: int, overlap_words: int) -> list[Span]:
-    """Pack consecutive units into overlapping windows; returns (start, end) spans into raw."""
+    """Pack consecutive units into overlapping windows.
+
+    A window holds at most max_words words unless a single unit is longer, in which case that unit is a
+    window on its own. Units are never cut, and every window starts later than the previous one.
+
+    Args:
+        raw: The full source text.
+        units: Ordered spans from split_units().
+        max_words: Word budget per window.
+        overlap_words: Minimum words repeated from the end of the previous window, when the budget allows.
+
+    Returns:
+        (start, end) spans into raw, from the start of a unit to the end of a unit; empty if units is.
+    """
     if not units:
         return []
     words = [count_words(raw[s:e]) for s, e in units]
@@ -128,5 +153,16 @@ def pack_windows(raw: str, units: list[Span], max_words: int, overlap_words: int
 
 
 def split_windows(raw: str, start: int, end: int, max_words: int, overlap_words: int) -> list[Span]:
-    """split_units followed by pack_windows."""
+    """Split raw[start:end] into overlapping windows of whole sentences.
+
+    Args:
+        raw: The full source text.
+        start: Start offset of the span to split.
+        end: End offset of the span to split.
+        max_words: Word budget per window.
+        overlap_words: Minimum words repeated between consecutive windows.
+
+    Returns:
+        (start, end) spans into raw, each an exact slice of the source; see pack_windows().
+    """
     return pack_windows(raw, split_units(raw, start, end), max_words, overlap_words)

@@ -21,6 +21,8 @@ _LINE_MARKERS = re.compile(r"^[ \t]*(?:#{1,6}[ \t]+|>[ \t]?|[-*+][ \t]+)", re.MU
 
 @dataclass(frozen=True)
 class _Draft:
+    """A chunk before its id is made unique and its search text and references are computed."""
+
     base_id: str
     section: str
     heading: str
@@ -31,13 +33,32 @@ class _Draft:
 
 
 def strip_markdown(text: str) -> str:
-    """Text with Markdown markers removed (heading #s, blockquote >, bullets, emphasis, links)."""
+    """Remove Markdown markers (heading #s, blockquote >, bullets, emphasis, links).
+
+    Args:
+        text: Markdown text, possibly several lines.
+
+    Returns:
+        The text line by line without the markers; each line is stripped of surrounding whitespace.
+    """
     lines = _LINE_MARKERS.sub("", text).splitlines()
     return "\n".join(strip_inline_markdown(line) for line in lines)
 
 
 def build_search_text(doc: Document, heading: str, text: str, prefix: bool) -> str:
-    """Prefix (title, code, heading) + de-Markdowned text. The prefix never goes into chunk.text."""
+    """Build the text that is searched for a chunk.
+
+    The prefix never goes into chunk.text, so citations and quotes stay exact.
+
+    Args:
+        doc: The document the chunk belongs to.
+        heading: The chunk's section heading; empty for no heading.
+        text: The chunk's exact source text.
+        prefix: Whether to start with a "title (code) › heading" line.
+
+    Returns:
+        The optional prefix line followed by text without Markdown.
+    """
     body = strip_markdown(text)
     if not prefix:
         return body
@@ -50,6 +71,7 @@ def build_search_text(doc: Document, heading: str, text: str, prefix: bool) -> s
 
 
 def _slug(section: str) -> str:
+    """Chunk-id part for a section: numbers as-is, "" -> "body", other headings slugified."""
     if section == "":
         return "body"
     if section.isdigit():
@@ -60,6 +82,7 @@ def _slug(section: str) -> str:
 def _windows_as_drafts(
     doc: Document, start: int, end: int, section: str, heading: str, max_words: int, overlap: int
 ) -> list[_Draft]:
+    """Split raw[start:end] into windows that all belong to one section; parts are numbered 1..n if n > 1."""
     windows = split_windows(doc.raw, start, end, max_words, overlap)
     numbered = len(windows) > 1
     return [
@@ -69,6 +92,7 @@ def _windows_as_drafts(
 
 
 def _structure_drafts(doc: Document, config: ChunkingConfig) -> list[_Draft]:
+    """Header chunk (optional), one draft per section (long ones split), then windows of body_span."""
     drafts: list[_Draft] = []
     if config.cite_header and doc.header_span:
         s, e = doc.header_span
@@ -98,6 +122,7 @@ def _structure_drafts(doc: Document, config: ChunkingConfig) -> list[_Draft]:
 
 
 def _section_spans(doc: Document) -> list[tuple[str, int, int]]:
+    """(section, start, end) for the header, every section and body_span, in document order."""
     spans: list[tuple[str, int, int]] = []
     if doc.header_span:
         spans.append((HEADER_SECTION, *doc.header_span))
@@ -108,6 +133,7 @@ def _section_spans(doc: Document) -> list[tuple[str, int, int]]:
 
 
 def _size_drafts(doc: Document, config: ChunkingConfig) -> list[_Draft]:
+    """Fixed windows over everything after the H1; each records the sections it overlaps."""
     spans = _section_spans(doc)
     windows = split_windows(
         doc.raw, doc.content_start, len(doc.raw), config.window_words, config.overlap_words
@@ -125,7 +151,17 @@ def _size_drafts(doc: Document, config: ChunkingConfig) -> list[_Draft]:
 
 
 def build_chunks(documents: list[Document], config: ChunkingConfig) -> list[Chunk]:
-    """Chunks for all documents, using config.strategy. Deterministic for the same input and config."""
+    """Cut documents into chunks with config.strategy.
+
+    Args:
+        documents: Parsed documents.
+        config: Chunking settings.
+
+    Returns:
+        The chunks of all documents, in document order. chunk.text == doc.raw[chunk.start:chunk.end]
+        for every chunk, chunk_ids are unique (a "-2", "-3" suffix is added on collision), and the
+        result is deterministic for the same input and config.
+    """
     resolver = ReferenceResolver(documents)
     chunks: list[Chunk] = []
     for doc in documents:
