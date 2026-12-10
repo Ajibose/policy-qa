@@ -93,6 +93,14 @@ class Settings(BaseSettings):
     retrieval_candidates: int = 20
     rrf_k: int = 60
 
+    # Reranking: a cross-encoder scores (question, chunk) pairs for the top rerank_candidates hybrid
+    # results and reorders them. It runs locally (fastembed, ONNX) and downloads into embedding_cache_dir.
+    # top_k is how many results retrieval returns, reranked or not.
+    reranker_model: str = "Xenova/ms-marco-MiniLM-L-6-v2"
+    rerank_enabled: bool = True
+    rerank_candidates: int = 10
+    top_k: int = 5
+
     @property
     def chunking(self) -> ChunkingConfig:
         """The chunking settings as a validated ChunkingConfig.

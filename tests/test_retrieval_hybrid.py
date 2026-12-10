@@ -1,7 +1,9 @@
+from collections.abc import Iterator
+
 import pytest
 
-from app.config import PROJECT_ROOT, ChunkingConfig
-from app.ingest import build_chunks, load_corpus
+from app.config import PROJECT_ROOT, ChunkingConfig, get_settings
+from app.ingest import Chunk, build_chunks, load_corpus
 from app.retrieval import HybridRetriever, rrf_merge
 
 KEYWORD = ["a", "b", "c"]
@@ -28,10 +30,43 @@ def test_chunk_found_by_both_appears_once():
     assert sorted(ids) == ["a", "b", "c", "d"]
 
 
-def test_same_question_same_results():
-    chunks = build_chunks(
+HOTEL = "I stayed in a hotel costing NGN 70,000 per night on a domestic work trip. Who approves?"
+
+
+@pytest.fixture(scope="module")
+def chunks() -> list[Chunk]:
+    return build_chunks(
         load_corpus(PROJECT_ROOT / "policies"), ChunkingConfig(strategy="structure", prefix=True)
     )
+
+
+@pytest.fixture(scope="module")
+def reranking(chunks) -> HybridRetriever:
+    return HybridRetriever(chunks, rerank=True)
+
+
+def test_same_question_same_results(reranking: HybridRetriever):
+    assert reranking.search(HOTEL, k=10) == reranking.search(HOTEL, k=10)
+
+
+def test_rerank_only_reorders_candidates(reranking: HybridRetriever):
+    candidates = get_settings().rerank_candidates
+    reranked = {chunk_id for chunk_id, *_ in reranking.search(HOTEL, k=candidates)}
+    hybrid = {chunk_id for chunk_id, *_ in reranking.hybrid(HOTEL)[:candidates]}
+    assert reranked == hybrid
+
+
+@pytest.fixture
+def rerank_disabled(monkeypatch) -> Iterator[None]:
+    monkeypatch.setenv("RERANK_ENABLED", "false")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
+def test_rerank_disabled_keeps_hybrid_order(rerank_disabled, chunks):
     retriever = HybridRetriever(chunks)
-    question = "I stayed in a hotel costing NGN 70,000 per night on a domestic work trip. Who approves?"
-    assert retriever.search(question, k=10) == retriever.search(question, k=10)
+    assert retriever.reranker is None
+    results = retriever.search(HOTEL)
+    assert [r[:4] for r in results] == retriever.hybrid(HOTEL)[: get_settings().top_k]
+    assert all(r[4] is None for r in results)

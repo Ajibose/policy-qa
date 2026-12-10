@@ -80,7 +80,7 @@ def test_empty_index_rejected():
 
 
 def test_load_failure_raises_clear_error(tmp_path):
-    with pytest.raises(retrieval.EmbeddingModelError, match="EMBEDDING_CACHE_DIR"):
+    with pytest.raises(retrieval.ModelLoadError, match="EMBEDDING_CACHE_DIR"):
         load_embedding_model("not-a/real-model", tmp_path)
 
 
