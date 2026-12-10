@@ -1,115 +1,95 @@
-# Design
+This document records the design decisions i made behind this project: the context, the options considered, what was chosen and why, and the likely consequences. It grows step by step with each implementation adding more
 
-This document records the design decisions behind the Company Policy Q&A Assistant: the context, the options considered, what was chosen and why, and the consequences. It grows step by step; each pull request adds the decisions it implements.
+## Stucture aware chunking
+One thing i noticed about the policy files is that they all follow the same format: all documents are markdown files with the same strcuture; a disclaimer at the top(which is skipped when reading the files), an H1 header which tells the document code as how other documents refer to it, the department that owns the file and the date it was effected. After that, the content is split into numbered sections like `## 1. Approval` and `## 2. Booking`.
 
-## Constraints that shape every decision
+This matches what the API contract asks for which is that every citation has to give the section number from the heading, e.g. "4" for `## 4. Accommodation`.
 
-- Graders run the service on their own machine, with their own API keys, and test it with their own script against `docs/API_CONTRACT.md`.
-- Every citation quote is checked automatically, word for word, against the source file.
-- A submission is not graded if it cannot be started from the README, or if any secret appears in the repository or its Git history.
-- The build has a two-day budget.
+I considered three ways to chunk the documents:
+- fixed-size chunks, cutting the text every N words
+- one chunk per section
+- one chunk per section, with fallbacks for anything that doesn't fit the expected structure style
 
-## Decisions
+I went with the third. Each `##` section becomes one chunk. If a section is longer than 300 words, it is split at sentence boundaries, and every part keeps the same section number. If a document has no `##` sections at all, it falls back to size-based chunks.
 
-### D1. `doc_id` is the policy file name without `.md`
-Required by the API contract.
+The main reason is that each chunk is exactly the thing that gets cited, so the section number is always known. Each chunk is also about one topic, which makes search more accurate. And the headings carry meaning the text alone doesn't. In the travel policy, section 5 (per diem) says "Domestic travel: NGN 30,000 per day", while section 2 (booking) also starts with "Domestic travel" ("must be requested at least 7 days before departure"). Without its heading, the first line could be read as a hotel cost or a flight budget.
 
-### D2. A production-style RAG pipeline, despite the small corpus
-- Context: 10 documents, about 2,000 words. The whole corpus would fit in a single prompt.
-- Options: send every document with every question; or retrieve only the relevant chunks.
-- Decision: a full retrieval pipeline.
-- Why: the brief tests retrieval-augmented generation, and a real policy library grows to hundreds of documents. The design must keep working at that size.
+The downside is that this depends on the template. Documents with a different structure are handled less precisely.
 
-### D3. Structure-first chunking with safety nets
-- Context: all policies follow one Markdown template (`## N. Title` sections), and the contract cites the top-level section number.
-- Options: fixed-size chunks; one chunk per section; structure-first with safety nets.
-- Decision: one chunk per top-level section. Sections longer than a word limit are split at sentence boundaries and keep their section number. Documents without `##` sections fall back to size-based splitting. Each chunk's search text is prefixed with the document title, policy code and section heading.
-- Why: the chunk matches the citation unit; each chunk holds one topic, so embeddings stay sharp; and headings carry meaning. "Domestic travel: NGN 30,000 per day" only makes sense under "5. Per diem", because section 2 of the same policy also starts with "Domestic travel".
-- Consequences: documents that do not follow the template are handled less precisely (see D18).
+With the current files, this gives 58 chunks: 48 sections plus 10 header chunks. The longest section is 65 words, so nothing needed splitting. The 300-word limit is provisional. It has to stay below what the embedding model can read, and I'll confirm it in the retrieval step.
 
-### D4 and D15. Chunking is measured, not assumed
-- Decision: three configurations are compared on retrieval: structure-first with the prefix, structure-first without the prefix, and size-based windows (about 120 words, 20-word overlap). The size-based splitter is the same code as D3's fallback; as a baseline it exists for evaluation only.
-- Why: chunking is the most important design choice, so it is backed by numbers.
-- Notes: the baseline cuts at sentence boundaries, which is kinder than naive word-count splitting; it is reported as "size-based (sentence-aware)". It was time-boxed: had it cost more than about 45 minutes, only the prefix comparison would have been kept.
+## Keeping chunks as exact copies of the file
+Another thing that shaped the chunking is how citations are checked. The API contract says every quote must appear word for word in the policy file, and the graders check this automatically. Markdown symbols (`**`, `#`, `-`) and extra spaces are ignored, but any change to the actual words, numbers or punctuation fails. It didn't say exactly how the checker works, so I didn't want to depend on guessing it.
 
-### D5. Local development on WSL, Docker-ready from day one
-Docker is added before submission as a second way to run the service. Until then, every setting comes from environment variables, the server binds 0.0.0.0, and no paths are absolute.
+So every chunk keeps its text exactly as it is in the file, including the `-` bullets and the `**` bold markers, together with its start and end position in the file. Cutting the file at those two positions always gives back exactly the chunk's text, and the tests check this for every chunk.
 
-### D6. uv for Python, dependencies and the lockfile
-`uv.lock` makes installs reproducible locally, in CI and later in Docker.
+Each chunk also has a second text that is only used for search. It has the document title and section heading added in front, and the Markdown symbols removed. It is never used for quotes.
 
-### D7. Git workflow
-A public repository. Each step is built on its own branch and squash-merged through a pull request after review. Branches starting with `exp/` are used for throwaway experiments. Anything compared in the README lives on main behind a setting, so the comparison can be re-run.
+For example, the chunk for section 4 of the travel policy contains `Domestic hotels: maximum **NGN 80,000 per night**.`, exactly as in the file and exactly like the example quote in the contract. When the answer step needs a quote later, it takes it from this exact text, so it passes the check whatever the checker does with the Markdown symbols.
 
-### D8. Generation: Gemini first, Anthropic only when Gemini fails
-- Context: graders use their own keys; free tiers rate-limit; under the contract a rate-limit error must become a 500, which counts as a failed request.
-- Decision: Gemini is the primary model. Anthropic Claude is used only when Gemini fails at the provider level: rate limits (429), server errors (5xx), timeouts and connection errors. No OpenAI support, because it is not tested.
-- Principle: the fallback exists for availability, not quality. A bad answer is fixed in the system (prompt, validation, evaluation), never by switching models.
-- The evaluation runs with the fallback disabled, so `results.csv` reflects one model.
-- Still open: whether the Anthropic key is required or recommended; how the 60-second budget is split; the exact fallback chain; whether invalid JSON counts as a bad answer.
+I store the positions and not just the text for three reasons:
+- it makes "exact" something a test can prove
+- the size-based chunks used for the comparison can work out which sections they overlap
+- if citations later point to single sentences, each sentence can be traced back to its exact place in the file
 
-### D9. Embeddings: one local model
-- Decision: `BAAI/bge-small-en-v1.5` through fastembed (ONNX, no PyTorch), pinned, and measured against `BAAI/bge-base-en-v1.5`.
-- Why: least likely to fail. There is no network call per question, no rate limit, no outage and no silent model update, and retrieval keeps working whichever LLM is answering. No extra key is needed.
-- Note: different embedding models do not share a vector space. Questions and documents are always embedded with the same model, the index records which model built it (D14), and any similarity threshold is specific to the model.
+The cost is that the parser has to keep track of positions carefully. These tests are also what caught a bug where heading lines like `## 4. Accommodation` were being cut in the middle.
 
-### D10. Hybrid retrieval followed by a reranker
-- Keyword search (BM25) catches exact tokens such as amounts, policy codes and internal terms ("per diem", "TOIL", "PeopleHub").
-- Embeddings catch paraphrases ("I lost my laptop" vs "Loss or theft").
-- The two rankings are merged by rank (Reciprocal Rank Fusion), because their scores are on unrelated scales.
-- A cross-encoder reranker then reads the question and each candidate together. The corpus is full of same-topic decoys: travel section 1 "Approval" vs expense section 3 "Approvals"; the 30-day claim deadline vs the 20th-of-the-month payroll cut-off; leave carry-over vs leave paid out on leaving.
-- Two rerankers are measured; the pair is to be confirmed. The reranker can be switched off by a setting.
-- Known risk: for multi-part questions, a section that answers only one part can be ranked down. The measurement will show whether this happens.
+## Adding a label to each chunk for search
+Many chunks don't say what they are about on their own. Section 3 of the expense policy just says "Items up to NGN 50,000: line manager approval. Items above NGN 50,000: line manager and Finance approval." It never mentions expenses or claims. If someone asks "Who approves my expense claim?", search could easily miss it, because the words that connect the question to this section are only in the document title and the heading.
 
-### D11. Vector store: Qdrant in local mode
-Embedded in the application, so graders do not run a separate server.
+So the search text of every chunk starts with a label made of the document title, its policy code and the section heading, for example `Expense Reimbursement Policy (FIN-01) › 3. Approvals`. The label is only added to the search text. It is not in the chunk's real text, so it never ends up in a quote.
 
-### D12. Keyword search lives in our own code
-Our code builds the BM25 index and merges it with the Qdrant results. This gives full control over tokenisation (for example, "80,000" matching "80000") and makes it easy to see why a chunk was found.
+The label can be switched off with the `CHUNK_PREFIX` setting. I did that so i could measure whether it actually helps or not. In the retrieval step I compare search results with the label on and off.
 
-### D13. Embeddings are stored on disk
-- Startup loads saved embeddings instead of recomputing them.
-- Consequence: Qdrant local mode locks its folder to one process, so the service runs as a single worker. This is listed as a known limitation.
+When the label is on, the size-based chunks used for the comparison only get the title and code (for example `Business Travel Policy (FIN-03)`), without a heading. One of those chunks can cover several sections, so giving it one section heading would be wrong decision.
 
-### D14. The index fingerprint is part of the collection name
-- A hash of the policy files, the embedding model and its version, the query/document prefix setting and the chunking settings becomes part of the Qdrant collection name.
-- If any of them changes, a new collection is built first and the old one is deleted afterwards, so a stale or mismatched index is never loaded.
-- The BM25 index is rebuilt in memory at every startup and always matches.
+A possible downside is that every chunk from the same document now shares the same title words, which could make sections of the same policy look more alike to each other. The measurement will show whether that matters or not.
 
-### D16. Cross-references are followed one hop
-- Context: some sections point to another policy instead of stating the rule. For example, travel section 6 says taxi costs "are claimed under the Expense Reimbursement Policy (FIN-01)".
-- Decision: the parser reads each document's policy code from its header and records references, either by code or by an exact policy title, as links. At search time, when a retrieved chunk links to another policy, the best-matching sections of that policy are also retrieved: one hop only, a few chunks at most. The reranker filters out linked sections that are not relevant.
+## Making the header line citable
+Every policy has a line under its title with the policy code, the version, the date it took effect and the department that owns it, for example `**Kestrel Nova Ltd · Policy FIN-03 · Version 4.1 · Effective 1 January 2026 · Owner: Finance**`. This line is not inside any numbered section, but it helps answers  questions like "When did the remote work policy take effect?" or "Who owns the expense policy?".
 
-### D17. The header line is citable as section "0"
-- Context: each policy's header line (policy code, version, effective date, owner) sits outside any numbered section.
-- Decision: the header becomes its own chunk with section "0". It can be switched off with the setting `CITE_HEADER`.
-- Why: questions such as "When did the remote work policy take effect?" are answered from the documents instead of being refused. The quote is exact text from the file.
-- Risk: a strict checker that expects only `## N.` section numbers may reject "0". The README documents what "0" means.
+I had three options: ignore the line, make it a chunk that can be cited, or only use it as background information. Ignoring it means those questions get refused even though the answer is in the document, which would count as a wrong refusal.
 
-### D18. Section values for documents that do not follow the template
-- A numbered heading (`## 4. Title`) gives "4".
-- An unnumbered heading (`## Title`) gives the heading text.
-- No headings at all gives "" (empty), so nothing is invented.
-- Sub-headings (`###`) roll up into their top-level section, as the contract asks for the top-level number.
-- Only `.md` files are read.
+So the header line becomes its own chunk with section "0". Its text is copied exactly from the file, so a quote from it passes the check. The parser also reads the code, version, date and owner from it, and the code is how references like "FIN-01" in other documents get linked back to the right file.
 
-## Schedule and cut list
+The risk is that the contract describes the section as the number from the heading, and "0" has no heading. A checker that only accepts `## N.` numbers could reject it. That's why it can be switched off with the `CITE_HEADER` setting, and the README will explain what "0" means.
 
-- Day 1: parser and chunking; retrieval and its measurements; generation, refusal and citations.
-- Day 2: the API to the contract; evaluation and `results.csv`; README, Docker, write-up and demo.
-- Never cut: the contract-exact API, no secrets in the repository, the README contents the brief requires, the evaluation script and an honest `results.csv`.
-- Cut first, in this order, if time runs short: the second embedding model comparison; extra test questions beyond the official 15; the demo video; the write-up (folded into the README); Docker.
+For a document without any `##` sections, the first paragraph is only treated as the header if it actually contains this kind of information (a policy code, version, effective date or owner). Otherwise there is no header chunk.
 
-## Known limitations so far
+## Documents that don't follow the template
+All 10 current policies use numbered `## N.` headings, but someone could add a document with a different structure later. The contract expects the section to be the number from the heading, so I needed a rule for what to put there when there is no number.
 
-- The service runs as a single process (D13).
-- Only `.md` policy files are read (D18).
-- Documents without `##` sections use the size-based fallback, so their citations have an empty section (D18).
-- Section "0" may not match a checker that expects only `## N.` numbers (D17).
+The rule is:
+- a numbered heading like `## 4. Accommodation` (or `## 4) Accommodation`) gives "4"
+- a heading without a number, like `## Accommodation`, gives the heading text, "Accommodation"
+- a document with no `##` headings at all gives "" (empty), and its whole body is split into size-based chunks
+- smaller headings like `### 4.1 Domestic` stay inside their top-level section, because the contract asks for the top-level number
+- only `.md` files are read; anything else in the folder is skipped with a log message
 
-## Open decisions
+The idea behind it is that the system never invents a section number that doesn't exist in the file. Whatever it cites, a reader can find in the document.
 
-- How citation quotes are produced (Step 3).
-- LLM details: required or recommended Anthropic key, time budget split, fallback chain, invalid JSON (D8).
-- Which two rerankers are compared (D10).
-- How many chunks go to the reranker and to the LLM (decided by measurement in Step 2).
+The downside is that heading text and "" don't look like the numbers the contract describes. Documents that use other heading levels for their sections (for example `#` instead of `##`) also go to the size-based fallback, and a `##` line inside a code block would be read as a heading. None of the current files have these shapes, so these cases are covered by tests with made-up documents.
+
+## Recording cross-references between policies
+Some sections don't state a rule themselves, they point to another policy. Section 6 of the travel policy says "Travel costs not booked by the Travel Desk (for example taxis) are claimed under the Expense Reimbursement Policy (FIN-01)", and section 4 of the remote work policy says "See also the IT Equipment and Security Policy (IT-01)".
+
+I asked myself what happens when search returns a chunk like travel section 6. If someone asks "I took a taxi to the airport for a work trip. How do I claim it, and by when?", that chunk only says to use the expense policy. The actual rules (submit in Spendly, within 30 days, with a receipt) are in section 2 of the expense policy, which might not have been retrieved. On top of that, "FIN-01" is not in any file name, so the system has no way to know which file it means unless it reads the header lines.
+
+I considered relying on search to find the other section anyway, following the reference, or just telling the user where to look. I went with following the reference.
+
+In this step, the parser does the first half. It reads each document's code from its header line (FIN-01 is `05_expense_reimbursement_policy`), then looks in every chunk for codes like FIN-01 and for the exact titles of other policies, and records them as links. A code that doesn't match any file is logged and ignored, and a document's own code doesn't create a link. With the current files there are exactly two links: remote work section 4 to the IT policy, and travel section 6 to the expense policy.
+
+The second half, actually following the links during search, comes in the retrieval step. The plan is one hop only and a few extra chunks at most, with the reranker filtering out linked sections that don't help.
+
+The downside is that only exact codes and titles are detected. A sentence like "see the expenses rules" would not be linked.
+
+## Setting up a comparison for the chunking
+"structure-first chunking is better" is easy thing to say, but I want to be able to show it with numbers, so I compare it against the simplest alternative which is fixed-size chunks that ignore the document structure.
+
+With the `CHUNKING_STRATEGY=size` setting, the documents are cut into windows of about 120 words that overlap by about 20 words, ignoring the sections completely. This is only for the comparison. It is never used to answer real questions.
+
+The windows come from the same splitter that handles documents without `##` sections, so the comparison cost very little extra code, and the fallback gets tested on the real files as well. The splitter never cuts in the middle of a sentence, so I describe these as "size-based (sentence-aware)" chunks.
+
+Because a window ignores sections, it records which sections it overlaps. For example, one window of the travel policy covers sections 3, 4, 5 and 6. The measurement needs this to tell whether the right section was found. When the label is on, these windows only get the document title and code, since they don't belong to one section.
+
+With the current files this gives 21 windows, compared with 58 structure-first chunks. The label can also be switched on and off with `CHUNK_PREFIX`, so the comparison covers both the chunking and the label. The actual measurement happens in the retrieval step, and the numbers will go in the README.
