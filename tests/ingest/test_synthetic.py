@@ -35,7 +35,7 @@ def test_no_sections_falls_back_to_windows(write_policies):
     body = " ".join(f"Sentence number {i} is here." for i in range(60))  # 300 words
     folder = write_policies(**{"b.md": f"# Beta\n\nIntro paragraph without metadata.\n\n{body}\n"})
     docs, chunks = _chunks(folder)
-    assert docs[0].sections == [] and docs[0].meta.header_text is None
+    assert docs[0].sections == () and docs[0].meta.header_text is None
     assert len(chunks) > 1
     assert all(c.section == "" and c.covered_sections == ("",) for c in chunks)
     assert [c.part for c in chunks] == list(range(1, len(chunks) + 1))

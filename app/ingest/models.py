@@ -55,7 +55,7 @@ class Document:
 
     meta: DocumentMeta
     raw: str
-    sections: list[Section]
+    sections: tuple[Section, ...]
     content_start: int
     header_span: tuple[int, int] | None
     body_span: tuple[int, int] | None

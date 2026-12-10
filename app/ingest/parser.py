@@ -115,7 +115,7 @@ def parse_document(raw: str, doc_id: str, source_path: Path) -> Document:
         source_path=source_path,
         **parse_metadata(header_text or ""),
     )
-    return Document(meta, raw, sections, content_start, header_span, body_span)
+    return Document(meta, raw, tuple(sections), content_start, header_span, body_span)
 
 
 def load_corpus(policy_dir: Path) -> list[Document]:
