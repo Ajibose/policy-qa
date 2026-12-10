@@ -71,6 +71,8 @@ docs/                API contract and project brief
 
 ## Design choices
 
+Full reasoning for every design decision: [`DESIGN.md`](DESIGN.md).
+
 TBD: document splitting, embedding model, number of chunks retrieved, refusal mechanism.
 
 ## Models used
