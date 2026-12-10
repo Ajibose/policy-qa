@@ -11,6 +11,9 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      EMBEDDING_MODEL: BAAI/bge-small-en-v1.5
+      EMBEDDING_CACHE_DIR: ${{ github.workspace }}/.cache/fastembed
     steps:
       - uses: actions/checkout@v4
 
@@ -20,6 +23,12 @@ jobs:
 
       - name: Install dependencies
         run: uv sync --locked
+
+      - name: Cache embedding model
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.EMBEDDING_CACHE_DIR }}
+          key: fastembed-${{ runner.os }}-${{ env.EMBEDDING_MODEL }}
 
       - name: Lint
         run: uv run ruff check .

@@ -80,6 +80,19 @@ class Settings(BaseSettings):
     chunk_window_words: int = 120
     chunk_overlap_words: int = 20
 
+    # Embeddings. The model runs locally (fastembed, ONNX) and is downloaded into embedding_cache_dir on
+    # first use. The instruction is prepended to questions only, never to chunks: bge models are trained
+    # with it on the query side for short-question-to-passage retrieval.
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
+    embedding_cache_dir: Path = PROJECT_ROOT / ".cache" / "fastembed"
+    embedding_query_instruction: str = "Represent this sentence for searching relevant passages: "
+    embedding_use_query_instruction: bool = True
+
+    # Hybrid retrieval: how many results each search contributes, and the RRF constant k in
+    # 1 / (k + position). A larger RRF_K flattens the difference between high and low positions.
+    retrieval_candidates: int = 20
+    rrf_k: int = 60
+
     @property
     def chunking(self) -> ChunkingConfig:
         """The chunking settings as a validated ChunkingConfig.
