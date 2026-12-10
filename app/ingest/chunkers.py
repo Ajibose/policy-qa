@@ -1,4 +1,8 @@
-"""Structure-first chunker (the real system), size-based chunker (evaluation baseline) and search text."""
+"""Chunkers and the search-text builder.
+
+The structure-first chunker makes one chunk per section. The size-based chunker cuts fixed windows that
+ignore section boundaries and serves as a comparison baseline.
+"""
 
 import logging
 import re

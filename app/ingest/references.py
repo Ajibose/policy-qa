@@ -1,4 +1,7 @@
-"""Policy-code and title detection, and resolution of cross-references to doc_ids (D16)."""
+"""Policy-code and title detection, and resolution of cross-references to doc_ids.
+
+A section that points to another policy instead of stating a rule gets a link to that policy's doc_id.
+"""
 
 import logging
 import re

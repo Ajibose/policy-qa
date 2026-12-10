@@ -14,7 +14,10 @@ ChunkingStrategy = Literal["structure", "size"]
 
 @dataclass(frozen=True)
 class ChunkingConfig:
-    """Every setting that changes the chunks. Step 2 hashes as_dict() into the index fingerprint."""
+    """Every setting that changes the chunks.
+
+    as_dict() covers all of them, so a fingerprint built from it changes whenever the chunks can change.
+    """
 
     strategy: ChunkingStrategy = "structure"
     prefix: bool = True
@@ -47,11 +50,12 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     policy_dir: Path = PROJECT_ROOT / "policies"
 
-    # Chunking (Step 1). "size" exists for evaluation only (README comparison).
+    # Chunking. "structure" is the production strategy; "size" is a fixed-window baseline kept for
+    # retrieval comparisons.
     chunking_strategy: ChunkingStrategy = "structure"
     chunk_prefix: bool = True
     cite_header: bool = True
-    max_section_words: int = 300  # provisional; must stay under the embedding model's token limit
+    max_section_words: int = 300  # must stay under the embedding model's token limit
     chunk_window_words: int = 120
     chunk_overlap_words: int = 20
 
