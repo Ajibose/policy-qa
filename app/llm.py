@@ -1,6 +1,6 @@
 """Model client: one structured Anthropic call, retried on transient errors within a request deadline.
 
-Run `python -m app.llm` for a one-request smoke test (needs ANTHROPIC_API_KEY).
+Run `python -m app.llm` for a one-request smoke test (needs an ANTHROPIC_API_KEY).
 """
 
 import asyncio
@@ -16,7 +16,7 @@ from app.config import Settings, get_settings
 
 log = logging.getLogger(__name__)
 
-MISSING_KEY_MESSAGE = "ANTHROPIC_API_KEY is not set. This service needs an Anthropic API key (see README)."
+MISSING_KEY_MESSAGE = "ANTHROPIC_API_KEY is not set. This service needs an Anthropic API key."
 
 _RETRYABLE_STATUS = {408, 429, 500, 502, 503, 504, 529}
 
