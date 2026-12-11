@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 import app.retrieval as retrieval
-from app.config import PROJECT_ROOT, ChunkingConfig, get_settings
+from app.config import EMBEDDING_MODEL, PROJECT_ROOT, ChunkingConfig, get_settings
 from app.ingest import Chunk, build_chunks, load_corpus
 from app.retrieval import DenseIndex, format_query, load_embedding_model
 
@@ -143,8 +143,7 @@ def test_lost_laptop_finds_loss_section(index: DenseIndex):
     ids=["structure-prefix", "structure-no-prefix", "size-prefix"],
 )
 def test_longest_search_text_within_token_limit(config: ChunkingConfig):
-    settings = get_settings()
-    model = load_embedding_model(settings.embedding_model, settings.embedding_cache_dir)
+    model = load_embedding_model(EMBEDDING_MODEL, get_settings().embedding_cache_dir)
     texts = [chunk.search_text for chunk in build_chunks(load_corpus(PROJECT_ROOT / "policies"), config)]
     # The tokenizer truncates at 512, so a count of exactly 512 may hide a longer text; require fewer.
     assert max(model.token_count(text) for text in texts) < TOKEN_LIMIT

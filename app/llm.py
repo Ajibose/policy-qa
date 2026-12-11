@@ -12,7 +12,15 @@ import anthropic
 from anthropic import AsyncAnthropic
 from pydantic import BaseModel, ValidationError
 
-from app.config import Settings, get_settings
+from app.config import (
+    LLM_CALL_TIMEOUT_SECONDS,
+    LLM_MAX_ATTEMPTS,
+    LLM_MAX_OUTPUT_TOKENS,
+    LLM_MIN_CALL_SECONDS,
+    REQUEST_DEADLINE_SECONDS,
+    Settings,
+    get_settings,
+)
 
 log = logging.getLogger(__name__)
 
@@ -114,7 +122,7 @@ class LLMClient:
 
     Args:
         client: The Anthropic client, built with its own retries off.
-        settings: Model, effort, output-token and retry settings.
+        settings: The service settings; the model ID and effort are read from them.
     """
 
     def __init__(self, client: AsyncAnthropic, settings: Settings) -> None:
@@ -137,16 +145,15 @@ class LLMClient:
             LLMTimeout: The deadline left no time for another attempt.
             LLMUnavailable: A non-transient error or broken reply, or transient errors on every attempt.
         """
-        s = self._settings
         last_reason = "timeout"
-        for attempt in range(1, s.llm_max_attempts + 1):
+        for attempt in range(1, LLM_MAX_ATTEMPTS + 1):
             remaining = deadline.remaining()
-            if remaining < s.llm_min_call_seconds:
+            if remaining < LLM_MIN_CALL_SECONDS:
                 raise self._failure(LLMTimeout(last_reason), attempt - 1)
             try:
                 # wait_for bounds the attempt by wall clock; the HTTP timeout only bounds each network wait.
                 message = await asyncio.wait_for(
-                    self._call(system, user), timeout=min(s.llm_call_timeout_seconds, remaining)
+                    self._call(system, user), timeout=min(LLM_CALL_TIMEOUT_SECONDS, remaining)
                 )
             except (anthropic.APIStatusError, anthropic.APIConnectionError, TimeoutError) as exc:
                 reason, retryable, retry_after = _classify(exc)
@@ -157,17 +164,17 @@ class LLMClient:
                     raise self._failure(exc, attempt) from exc
 
             last_reason = reason
-            if not retryable or attempt == s.llm_max_attempts:
+            if not retryable or attempt == LLM_MAX_ATTEMPTS:
                 raise self._failure(LLMUnavailable(reason), attempt)
             if retry_after is not None:
                 wait = retry_after
             else:
                 wait = 2 ** (attempt - 1) + random.uniform(0, _JITTER_SECONDS)
             # Sleeping is pointless if the next attempt could not get its minimum time afterwards.
-            if wait + s.llm_min_call_seconds > deadline.remaining():
+            if wait + LLM_MIN_CALL_SECONDS > deadline.remaining():
                 raise self._failure(LLMTimeout(reason), attempt)
             log.warning(
-                "LLM attempt %d/%d failed (%s); retrying in %.2fs", attempt, s.llm_max_attempts, reason, wait
+                "LLM attempt %d/%d failed (%s); retrying in %.2fs", attempt, LLM_MAX_ATTEMPTS, reason, wait
             )
             await asyncio.sleep(wait)
         raise AssertionError("unreachable: the last attempt always returns or raises")
@@ -178,7 +185,7 @@ class LLMClient:
         # cut-off or refused reply would surface only as a validation error.
         return await self._client.messages.create(
             model=self._settings.anthropic_model,
-            max_tokens=self._settings.llm_max_output_tokens,
+            max_tokens=LLM_MAX_OUTPUT_TOKENS,
             system=system,
             messages=[{"role": "user", "content": user}],
             output_config={"effort": self._settings.anthropic_effort, "format": self._format},
@@ -227,7 +234,7 @@ async def _smoke() -> None:
     settings = get_settings()
     client = build_llm_client(settings)
     start = time.monotonic()
-    reply = await client.generate(_SMOKE_SYSTEM, _SMOKE_USER, Deadline(settings.request_deadline_seconds))
+    reply = await client.generate(_SMOKE_SYSTEM, _SMOKE_USER, Deadline(REQUEST_DEADLINE_SECONDS))
     print(reply.model_dump_json(indent=2))
     print(f"seconds: {time.monotonic() - start:.2f}")
 

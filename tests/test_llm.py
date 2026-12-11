@@ -7,7 +7,7 @@ import httpx2
 import pytest
 
 from app import llm
-from app.config import Settings
+from app.config import LLM_MAX_ATTEMPTS, REQUEST_DEADLINE_SECONDS, Settings
 from app.llm import (
     MISSING_KEY_MESSAGE,
     Deadline,
@@ -97,7 +97,7 @@ def test_transient_errors_stop_after_max_attempts():
         asyncio.run(client.generate("system", "user", Deadline(50)))
 
     assert err.value.reason == "http_503"
-    assert messages.calls == _settings().llm_max_attempts
+    assert messages.calls == LLM_MAX_ATTEMPTS
 
 
 def test_too_little_time_left_makes_no_call():
@@ -116,3 +116,8 @@ def test_missing_key_refuses_to_build(monkeypatch):
         build_llm_client(_settings())
 
     assert str(err.value) == MISSING_KEY_MESSAGE
+
+
+def test_request_deadline_leaves_margin_under_contract_limit():
+    # The contract allows 60 s per request.
+    assert REQUEST_DEADLINE_SECONDS <= 55

@@ -2,7 +2,7 @@ from collections.abc import Iterator
 
 import pytest
 
-from app.config import PROJECT_ROOT, ChunkingConfig, get_settings
+from app.config import PROJECT_ROOT, RERANK_CANDIDATES, ChunkingConfig, get_settings
 from app.ingest import Chunk, build_chunks, load_corpus
 from app.retrieval import HybridRetriever, rrf_merge
 
@@ -50,9 +50,8 @@ def test_same_question_same_results(reranking: HybridRetriever):
 
 
 def test_rerank_only_reorders_candidates(reranking: HybridRetriever):
-    candidates = get_settings().rerank_candidates
-    reranked = {chunk_id for chunk_id, *_ in reranking.search(HOTEL, k=candidates)}
-    hybrid = {chunk_id for chunk_id, *_ in reranking.hybrid(HOTEL)[:candidates]}
+    reranked = {chunk_id for chunk_id, *_ in reranking.search(HOTEL, k=RERANK_CANDIDATES)}
+    hybrid = {chunk_id for chunk_id, *_ in reranking.hybrid(HOTEL)[:RERANK_CANDIDATES]}
     assert reranked == hybrid
 
 

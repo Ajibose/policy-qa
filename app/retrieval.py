@@ -11,7 +11,15 @@ import numpy as np
 from fastembed import TextEmbedding
 from fastembed.rerank.cross_encoder import TextCrossEncoder
 
-from app.config import get_settings
+from app.config import (
+    EMBEDDING_MODEL,
+    EMBEDDING_QUERY_INSTRUCTION,
+    RERANK_CANDIDATES,
+    RERANKER_MODEL,
+    RETRIEVAL_CANDIDATES,
+    RRF_K,
+    get_settings,
+)
 from app.ingest import Chunk, build_chunks, load_corpus
 from app.keyword_search import BM25Index, tokenize
 
@@ -119,8 +127,8 @@ class DenseIndex:
     ) -> None:
         """Load the embedding model, embed every chunk and store the vectors.
 
-        Arguments left as None take their value from the settings (EMBEDDING_MODEL, EMBEDDING_CACHE_DIR,
-        EMBEDDING_QUERY_INSTRUCTION, EMBEDDING_USE_QUERY_INSTRUCTION).
+        Arguments left as None take their value from the EMBEDDING_MODEL and EMBEDDING_QUERY_INSTRUCTION
+        constants and the EMBEDDING_CACHE_DIR and EMBEDDING_USE_QUERY_INSTRUCTION settings.
 
         Args:
             chunks: The chunks to index. Their order decides ties in search().
@@ -136,9 +144,9 @@ class DenseIndex:
         if not chunks:
             raise ValueError("cannot build a dense index from zero chunks")
         settings = get_settings()
-        self.model_name = model_name or settings.embedding_model
+        self.model_name = model_name or EMBEDDING_MODEL
         self.query_instruction = (
-            settings.embedding_query_instruction if query_instruction is None else query_instruction
+            EMBEDDING_QUERY_INSTRUCTION if query_instruction is None else query_instruction
         )
         self.use_query_instruction = (
             settings.embedding_use_query_instruction
@@ -234,9 +242,7 @@ class HybridRetriever:
         self.rerank = settings.rerank_enabled if rerank is None else rerank
         # The cross-encoder is only loaded when it will be used.
         self.reranker = (
-            load_reranker_model(settings.reranker_model, settings.embedding_cache_dir)
-            if self.rerank
-            else None
+            load_reranker_model(RERANKER_MODEL, settings.embedding_cache_dir) if self.rerank else None
         )
 
     def hybrid(self, query: str) -> list[tuple[str, float, int | None, int | None]]:
@@ -248,14 +254,9 @@ class HybridRetriever:
         Returns:
             Every merged (chunk_id, score, keyword_position, dense_position) tuple, as from rrf_merge().
         """
-        settings = get_settings()
-        keyword_ids = [
-            chunk_id for chunk_id, _ in self.keyword_index.search(query, settings.retrieval_candidates)
-        ]
-        dense_ids = [
-            chunk_id for chunk_id, _ in self.dense_index.search(query, settings.retrieval_candidates)
-        ]
-        return rrf_merge(keyword_ids, dense_ids, settings.rrf_k, self.chunk_order)
+        keyword_ids = [chunk_id for chunk_id, _ in self.keyword_index.search(query, RETRIEVAL_CANDIDATES)]
+        dense_ids = [chunk_id for chunk_id, _ in self.dense_index.search(query, RETRIEVAL_CANDIDATES)]
+        return rrf_merge(keyword_ids, dense_ids, RRF_K, self.chunk_order)
 
     def search(
         self, query: str, k: int | None = None
@@ -274,12 +275,11 @@ class HybridRetriever:
             Up to k (chunk_id, rrf_score, keyword_position, dense_position, rerank_score) tuples. The
             first four are as from rrf_merge(); rerank_score is None when reranking is off.
         """
-        settings = get_settings()
-        k = settings.top_k if k is None else k
+        k = get_settings().top_k if k is None else k
         merged = self.hybrid(query)
         if self.reranker is None:
             return [(*result, None) for result in merged[:k]]
-        candidates = merged[: settings.rerank_candidates]
+        candidates = merged[:RERANK_CANDIDATES]
         texts = [self.search_texts[chunk_id] for chunk_id, *_ in candidates]
         scores = [float(score) for score in self.reranker.rerank(query, texts)]
         ranked = sorted(range(len(candidates)), key=lambda i: -scores[i])  # stable: ties keep hybrid order
@@ -347,9 +347,9 @@ def main(argv: list[str] | None = None) -> None:
         return
 
     print(f"tokens: {tokenize(args.question)}")
-    print(f"candidates per search: {settings.retrieval_candidates}, rrf_k: {settings.rrf_k}")
+    print(f"candidates per search: {RETRIEVAL_CANDIDATES}, rrf_k: {RRF_K}")
     if retriever.rerank:
-        print(f"reranker: {settings.reranker_model}, candidates: {settings.rerank_candidates}")
+        print(f"reranker: {RERANKER_MODEL}, candidates: {RERANK_CANDIDATES}")
     else:
         print("reranker: off")
     print(f"    {'chunk_id':<52} {'score':>8}  {'keyword':>7}  {'dense':>5}  {'rerank':>8}")
