@@ -1,7 +1,4 @@
-"""Model client: one structured Anthropic call, retried on transient errors within a request deadline.
-
-Run `python -m app.llm` for a one-request smoke test (needs an ANTHROPIC_API_KEY).
-"""
+"""Model client: one structured Anthropic call, retried on transient errors within a request deadline."""
 
 import asyncio
 import logging
@@ -17,9 +14,7 @@ from app.config import (
     LLM_MAX_ATTEMPTS,
     LLM_MAX_OUTPUT_TOKENS,
     LLM_MIN_CALL_SECONDS,
-    REQUEST_DEADLINE_SECONDS,
     Settings,
-    get_settings,
 )
 
 log = logging.getLogger(__name__)
@@ -215,30 +210,3 @@ def build_llm_client(settings: Settings) -> LLMClient:
     # max_retries=0: the SDK must not retry on its own, so no retry can run past the request deadline.
     client = AsyncAnthropic(api_key=key.get_secret_value(), max_retries=0)
     return LLMClient(client, settings)
-
-
-_SMOKE_SYSTEM = (
-    "Answer the question using only the labelled sources. Set answered to false if they do not contain "
-    "the answer. List the labels of the sentences you used in citations."
-)
-_SMOKE_USER = (
-    "Source: Leave Policy\n"
-    "[S1] Full-time employees receive 20 days of paid annual leave per year.\n"
-    "[S2] Unused leave expires on 31 March of the following year.\n\n"
-    "Question: How many days of paid annual leave do full-time employees get?"
-)
-
-
-async def _smoke() -> None:
-    """Send the fixed smoke request and print the reply and the time taken."""
-    settings = get_settings()
-    client = build_llm_client(settings)
-    start = time.monotonic()
-    reply = await client.generate(_SMOKE_SYSTEM, _SMOKE_USER, Deadline(REQUEST_DEADLINE_SECONDS))
-    print(reply.model_dump_json(indent=2))
-    print(f"seconds: {time.monotonic() - start:.2f}")
-
-
-if __name__ == "__main__":
-    logging.basicConfig(level=get_settings().log_level)
-    asyncio.run(_smoke())
