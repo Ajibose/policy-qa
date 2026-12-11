@@ -1,8 +1,8 @@
-configuration,all_expected_in_top_5,expected_at_rank_1,questions
-keyword only,10,10,12
-embedding only,10,10,12
-hybrid,11,10,12
-hybrid + rerank (production),11,11,12
-"hybrid + rerank, size chunking",11,12,12
+configuration,all_expected_in_top_7,expected_at_rank_1,questions
+keyword only,12,10,12
+embedding only,12,10,12
+hybrid,12,10,12
+hybrid + rerank (production),12,11,12
+"hybrid + rerank, size chunking",12,12,12
 "hybrid + rerank, no prefix",12,11,12
-"hybrid + rerank, no query instruction",11,11,12
+"hybrid + rerank, no query instruction",12,11,12

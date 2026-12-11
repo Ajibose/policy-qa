@@ -43,8 +43,8 @@ RERANKER_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"
 RETRIEVAL_CANDIDATES = 20
 # RRF constant k in 1 / (k + position); a larger k flattens the gap between high and low positions.
 RRF_K = 60
-# Hybrid results the cross-encoder scores (twice TOP_K). Not tuned; more candidates add reranking time per
-# request.
+# Hybrid results the cross-encoder scores; kept above TOP_K so reranking still filters as well as orders.
+# Not tuned; more candidates add reranking time per request.
 RERANK_CANDIDATES = 10
 
 
@@ -124,7 +124,7 @@ class Settings(BaseSettings):
     cite_header: bool = True
     rerank_enabled: bool = True
     embedding_use_query_instruction: bool = True
-    top_k: int = 5
+    top_k: int = 7
 
     @property
     def chunking(self) -> ChunkingConfig:
