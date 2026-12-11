@@ -5,11 +5,13 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 ChunkingStrategy = Literal["structure", "size"]
+Effort = Literal["low", "medium", "high", "xhigh", "max"]
 
 
 @dataclass(frozen=True)
@@ -100,6 +102,20 @@ class Settings(BaseSettings):
     rerank_enabled: bool = True
     rerank_candidates: int = 10
     top_k: int = 5
+
+    # Model. The key is optional here so that settings, retrieval, ingestion and tests work without it;
+    # building the model client refuses to start without one.
+    anthropic_api_key: SecretStr | None = None
+    anthropic_model: str = "claude-haiku-5-5"
+    anthropic_effort: Effort = "low"
+    llm_max_output_tokens: int = 2048
+
+    # Time budget. One deadline covers the whole request; each attempt gets at most
+    # llm_call_timeout_seconds of it, and no attempt starts with less than llm_min_call_seconds left.
+    request_deadline_seconds: float = 50
+    llm_call_timeout_seconds: float = 20
+    llm_min_call_seconds: float = 5
+    llm_max_attempts: int = 3
 
     @property
     def chunking(self) -> ChunkingConfig:
