@@ -1,4 +1,4 @@
-.PHONY: install hooks run dev test lint fmt check clean
+.PHONY: install hooks run dev test lint fmt check eval eval-search clean
 
 install:
 	uv sync
@@ -24,6 +24,12 @@ fmt:
 	uv run ruff format .
 
 check: lint test
+
+eval:
+	uv run python -m eval.evaluate
+
+eval-search:
+	uv run python -m eval.evaluate --search-only
 
 clean:
 	rm -rf .pytest_cache .ruff_cache

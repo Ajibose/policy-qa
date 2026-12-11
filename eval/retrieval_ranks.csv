@@ -1,0 +1,99 @@
+id,configuration,section,rank
+1,keyword only,01_annual_leave_policy#3,1
+2,keyword only,01_annual_leave_policy#5,1
+3,keyword only,02_sick_leave_policy#3,1
+4,keyword only,03_remote_and_hybrid_work_policy#1,1
+5,keyword only,04_business_travel_policy#2,1
+6,keyword only,05_expense_reimbursement_policy#2,1
+7,keyword only,06_it_equipment_and_security_policy#2,7
+8,keyword only,07_learning_and_development_policy#1,1
+9,keyword only,08_parental_leave_policy#2,1
+10,keyword only,09_code_of_conduct_gifts_policy#2,2
+11,keyword only,04_business_travel_policy#4,1
+11,keyword only,05_expense_reimbursement_policy#3,7
+12,keyword only,07_learning_and_development_policy#4,1
+12,keyword only,01_annual_leave_policy#6,3
+1,embedding only,01_annual_leave_policy#3,1
+2,embedding only,01_annual_leave_policy#5,1
+3,embedding only,02_sick_leave_policy#3,1
+4,embedding only,03_remote_and_hybrid_work_policy#1,6
+5,embedding only,04_business_travel_policy#2,1
+6,embedding only,05_expense_reimbursement_policy#2,1
+7,embedding only,06_it_equipment_and_security_policy#2,2
+8,embedding only,07_learning_and_development_policy#1,1
+9,embedding only,08_parental_leave_policy#2,1
+10,embedding only,09_code_of_conduct_gifts_policy#2,1
+11,embedding only,04_business_travel_policy#4,1
+11,embedding only,05_expense_reimbursement_policy#3,6
+12,embedding only,07_learning_and_development_policy#4,1
+12,embedding only,01_annual_leave_policy#6,2
+1,hybrid,01_annual_leave_policy#3,1
+2,hybrid,01_annual_leave_policy#5,1
+3,hybrid,02_sick_leave_policy#3,1
+4,hybrid,03_remote_and_hybrid_work_policy#1,2
+5,hybrid,04_business_travel_policy#2,1
+6,hybrid,05_expense_reimbursement_policy#2,1
+7,hybrid,06_it_equipment_and_security_policy#2,3
+8,hybrid,07_learning_and_development_policy#1,1
+9,hybrid,08_parental_leave_policy#2,1
+10,hybrid,09_code_of_conduct_gifts_policy#2,1
+11,hybrid,04_business_travel_policy#4,1
+11,hybrid,05_expense_reimbursement_policy#3,6
+12,hybrid,07_learning_and_development_policy#4,1
+12,hybrid,01_annual_leave_policy#6,2
+1,hybrid + rerank (production),01_annual_leave_policy#3,1
+2,hybrid + rerank (production),01_annual_leave_policy#5,1
+3,hybrid + rerank (production),02_sick_leave_policy#3,1
+4,hybrid + rerank (production),03_remote_and_hybrid_work_policy#1,1
+5,hybrid + rerank (production),04_business_travel_policy#2,1
+6,hybrid + rerank (production),05_expense_reimbursement_policy#2,1
+7,hybrid + rerank (production),06_it_equipment_and_security_policy#2,2
+8,hybrid + rerank (production),07_learning_and_development_policy#1,1
+9,hybrid + rerank (production),08_parental_leave_policy#2,1
+10,hybrid + rerank (production),09_code_of_conduct_gifts_policy#2,1
+11,hybrid + rerank (production),04_business_travel_policy#4,1
+11,hybrid + rerank (production),05_expense_reimbursement_policy#3,6
+12,hybrid + rerank (production),07_learning_and_development_policy#4,1
+12,hybrid + rerank (production),01_annual_leave_policy#6,4
+1,"hybrid + rerank, size chunking",01_annual_leave_policy#3,1
+2,"hybrid + rerank, size chunking",01_annual_leave_policy#5,1
+3,"hybrid + rerank, size chunking",02_sick_leave_policy#3,1
+4,"hybrid + rerank, size chunking",03_remote_and_hybrid_work_policy#1,1
+5,"hybrid + rerank, size chunking",04_business_travel_policy#2,1
+6,"hybrid + rerank, size chunking",05_expense_reimbursement_policy#2,1
+7,"hybrid + rerank, size chunking",06_it_equipment_and_security_policy#2,1
+8,"hybrid + rerank, size chunking",07_learning_and_development_policy#1,1
+9,"hybrid + rerank, size chunking",08_parental_leave_policy#2,1
+10,"hybrid + rerank, size chunking",09_code_of_conduct_gifts_policy#2,1
+11,"hybrid + rerank, size chunking",04_business_travel_policy#4,1
+11,"hybrid + rerank, size chunking",05_expense_reimbursement_policy#3,2
+12,"hybrid + rerank, size chunking",07_learning_and_development_policy#4,1
+12,"hybrid + rerank, size chunking",01_annual_leave_policy#6,7
+1,"hybrid + rerank, no prefix",01_annual_leave_policy#3,1
+2,"hybrid + rerank, no prefix",01_annual_leave_policy#5,1
+3,"hybrid + rerank, no prefix",02_sick_leave_policy#3,1
+4,"hybrid + rerank, no prefix",03_remote_and_hybrid_work_policy#1,1
+5,"hybrid + rerank, no prefix",04_business_travel_policy#2,1
+6,"hybrid + rerank, no prefix",05_expense_reimbursement_policy#2,1
+7,"hybrid + rerank, no prefix",06_it_equipment_and_security_policy#2,2
+8,"hybrid + rerank, no prefix",07_learning_and_development_policy#1,1
+9,"hybrid + rerank, no prefix",08_parental_leave_policy#2,1
+10,"hybrid + rerank, no prefix",09_code_of_conduct_gifts_policy#2,1
+11,"hybrid + rerank, no prefix",04_business_travel_policy#4,1
+11,"hybrid + rerank, no prefix",05_expense_reimbursement_policy#3,5
+12,"hybrid + rerank, no prefix",07_learning_and_development_policy#4,1
+12,"hybrid + rerank, no prefix",01_annual_leave_policy#6,4
+1,"hybrid + rerank, no query instruction",01_annual_leave_policy#3,1
+2,"hybrid + rerank, no query instruction",01_annual_leave_policy#5,1
+3,"hybrid + rerank, no query instruction",02_sick_leave_policy#3,1
+4,"hybrid + rerank, no query instruction",03_remote_and_hybrid_work_policy#1,1
+5,"hybrid + rerank, no query instruction",04_business_travel_policy#2,1
+6,"hybrid + rerank, no query instruction",05_expense_reimbursement_policy#2,1
+7,"hybrid + rerank, no query instruction",06_it_equipment_and_security_policy#2,2
+8,"hybrid + rerank, no query instruction",07_learning_and_development_policy#1,1
+9,"hybrid + rerank, no query instruction",08_parental_leave_policy#2,1
+10,"hybrid + rerank, no query instruction",09_code_of_conduct_gifts_policy#2,1
+11,"hybrid + rerank, no query instruction",04_business_travel_policy#4,1
+11,"hybrid + rerank, no query instruction",05_expense_reimbursement_policy#3,6
+12,"hybrid + rerank, no query instruction",07_learning_and_development_policy#4,1
+12,"hybrid + rerank, no query instruction",01_annual_leave_policy#6,4
