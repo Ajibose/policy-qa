@@ -1,10 +1,5 @@
 """Model client: one structured Anthropic call, retried on transient errors within a request deadline.
 
-The SDK's own retries are turned off (max_retries=0) so that this module decides every retry and no
-retry can run past the request's deadline. Only transient failures (rate limits, overload, server errors,
-timeouts, connection errors) are retried; every other failure, including a reply that is empty, cut off,
-refused or not valid against ModelReply, fails at once.
-
 Run `python -m app.llm` for a one-request smoke test (needs ANTHROPIC_API_KEY).
 """
 
@@ -23,26 +18,7 @@ log = logging.getLogger(__name__)
 
 MISSING_KEY_MESSAGE = "ANTHROPIC_API_KEY is not set. This service needs an Anthropic API key (see README)."
 
-# HTTP statuses worth retrying, with their reason codes.
-_TRANSIENT_STATUS = {
-    408: "timeout",
-    429: "rate_limited",
-    500: "server_error",
-    502: "server_error",
-    503: "server_error",
-    504: "server_error",
-    529: "overloaded",
-}
-# Statuses that fail at once. 400 also covers spend-limit hits.
-_PERMANENT_STATUS = {
-    400: "bad_request",
-    401: "auth",
-    402: "billing",
-    403: "permission",
-    404: "not_found",
-    409: "conflict",
-    413: "too_large",
-}
+_RETRYABLE_STATUS = {408, 429, 500, 502, 503, 504, 529}
 
 # Maximum random seconds added to a backoff wait, so that clients failing together do not retry together.
 _JITTER_SECONDS = 0.25
@@ -63,14 +39,13 @@ class ModelReply(BaseModel):
 
 
 class Deadline:
-    """A point in time, on the monotonic clock, by which a request must be finished."""
+    """A point in time, on the monotonic clock, by which a request must be finished.
+
+    Args:
+        seconds: Seconds from now until the deadline.
+    """
 
     def __init__(self, seconds: float) -> None:
-        """Start the deadline.
-
-        Args:
-            seconds: Seconds from now until the deadline.
-        """
         self._end = time.monotonic() + seconds
 
     def remaining(self) -> float:
@@ -81,16 +56,14 @@ class Deadline:
 class LLMError(Exception):
     """A model call failed.
 
+    Args:
+        reason: A short reason code, such as "http_429" or "invalid_reply".
+
     Attributes:
-        reason: A short reason code, such as "rate_limited" or "invalid_reply".
+        reason: The reason code.
     """
 
     def __init__(self, reason: str) -> None:
-        """Store the reason code.
-
-        Args:
-            reason: A short reason code.
-        """
         super().__init__(reason)
         self.reason = reason
 
@@ -103,35 +76,17 @@ class LLMUnavailable(LLMError):
     """The model failed with a non-transient error, or transient errors used up every attempt."""
 
 
-def _retry_after(exc: anthropic.APIStatusError) -> float | None:
-    """The retry-after header in seconds, or None when it is absent or not a number."""
-    value = exc.response.headers.get("retry-after")
-    if value is None:
-        return None
-    try:
-        return max(0.0, float(value))
-    except ValueError:
-        return None
-
-
 def _classify(exc: Exception) -> tuple[str, bool, float | None]:
-    """Map a failed call to (reason code, transient, retry-after seconds).
-
-    Args:
-        exc: An SDK status, connection or timeout error, or the TimeoutError of the per-attempt limit.
-
-    Returns:
-        The reason code, whether the error may be retried, and the server's requested wait if it sent one.
-    """
+    """Map a failed call to (reason code, retryable, retry-after seconds or None)."""
     if isinstance(exc, anthropic.APIStatusError):
         status = exc.status_code
-        if status in _TRANSIENT_STATUS:
-            # The API can mark an error as not worth retrying even when its status usually is.
-            transient = exc.response.headers.get("x-should-retry") != "false"
-            return _TRANSIENT_STATUS[status], transient, _retry_after(exc)
-        if status in _PERMANENT_STATUS:
-            return _PERMANENT_STATUS[status], False, None
-        return ("server_error" if status >= 500 else "client_error"), False, None
+        # The API can mark an error as not worth retrying even when its status usually is.
+        retryable = status in _RETRYABLE_STATUS and exc.response.headers.get("x-should-retry") != "false"
+        try:
+            retry_after = max(0.0, float(exc.response.headers["retry-after"]))
+        except (KeyError, ValueError):
+            retry_after = None
+        return f"http_{status}", retryable, retry_after
     # APITimeoutError is a subclass of APIConnectionError, so it is checked first.
     if isinstance(exc, anthropic.APITimeoutError | TimeoutError):
         return "timeout", True, None
@@ -139,14 +94,7 @@ def _classify(exc: Exception) -> tuple[str, bool, float | None]:
 
 
 def _read_reply(message: anthropic.types.Message) -> ModelReply:
-    """Validate a finished message as a ModelReply.
-
-    Stop reasons are checked before the text: a cut-off or refused reply is reported as such, not as
-    invalid JSON.
-
-    Raises:
-        LLMUnavailable: With reason "refused", "truncated", "empty" or "invalid_reply".
-    """
+    """Validate a finished message as a ModelReply, raising LLMUnavailable for a broken reply."""
     if message.stop_reason == "refusal":
         raise LLMUnavailable("refused")
     if message.stop_reason == "max_tokens":
@@ -162,23 +110,16 @@ def _read_reply(message: anthropic.types.Message) -> ModelReply:
 
 
 class LLMClient:
-    """Sends one system + user message pair and returns a ModelReply, retrying transient errors."""
+    """Sends one system + user message pair and returns a ModelReply, retrying transient errors.
+
+    Args:
+        client: The Anthropic client, built with its own retries off.
+        settings: Model, effort, output-token and retry settings.
+    """
 
     def __init__(self, client: AsyncAnthropic, settings: Settings) -> None:
-        """Wrap an SDK client.
-
-        Args:
-            client: The Anthropic client, built with max_retries=0.
-            settings: Model, effort, output-token and retry settings.
-        """
         self._client = client
-        self._model = settings.anthropic_model
-        self._effort = settings.anthropic_effort
-        self._max_output_tokens = settings.llm_max_output_tokens
-        self._call_timeout = settings.llm_call_timeout_seconds
-        self._min_call = settings.llm_min_call_seconds
-        self._max_attempts = settings.llm_max_attempts
-        # The JSON schema the API constrains the reply to, in the form the SDK's parse() would send.
+        self._settings = settings
         self._format = {"type": "json_schema", "schema": anthropic.transform_schema(ModelReply)}
 
     async def generate(self, system: str, user: str, deadline: Deadline) -> ModelReply:
@@ -196,58 +137,51 @@ class LLMClient:
             LLMTimeout: The deadline left no time for another attempt.
             LLMUnavailable: A non-transient error or broken reply, or transient errors on every attempt.
         """
-        reply, _ = await self._generate(system, user, deadline)
-        return reply
-
-    async def _generate(self, system: str, user: str, deadline: Deadline) -> tuple[ModelReply, int]:
-        """Run generate() and also return the number of attempts made."""
+        s = self._settings
         last_reason = "timeout"
-        for attempt in range(1, self._max_attempts + 1):
+        for attempt in range(1, s.llm_max_attempts + 1):
             remaining = deadline.remaining()
-            if remaining < self._min_call:
+            if remaining < s.llm_min_call_seconds:
                 raise self._failure(LLMTimeout(last_reason), attempt - 1)
             try:
-                # wait_for bounds the whole attempt by wall clock; the HTTP timeout alone only bounds each
-                # network wait, so a slow but steady response could outlive it.
+                # wait_for bounds the attempt by wall clock; the HTTP timeout only bounds each network wait.
                 message = await asyncio.wait_for(
-                    self._call(system, user), timeout=min(self._call_timeout, remaining)
+                    self._call(system, user), timeout=min(s.llm_call_timeout_seconds, remaining)
                 )
             except (anthropic.APIStatusError, anthropic.APIConnectionError, TimeoutError) as exc:
-                reason, transient, retry_after = _classify(exc)
+                reason, retryable, retry_after = _classify(exc)
             else:
                 try:
-                    return _read_reply(message), attempt
+                    return _read_reply(message)
                 except LLMUnavailable as exc:
                     raise self._failure(exc, attempt) from exc
 
             last_reason = reason
-            if not transient or attempt == self._max_attempts:
+            if not retryable or attempt == s.llm_max_attempts:
                 raise self._failure(LLMUnavailable(reason), attempt)
             if retry_after is not None:
                 wait = retry_after
             else:
                 wait = 2 ** (attempt - 1) + random.uniform(0, _JITTER_SECONDS)
             # Sleeping is pointless if the next attempt could not get its minimum time afterwards.
-            if wait + self._min_call > deadline.remaining():
+            if wait + s.llm_min_call_seconds > deadline.remaining():
                 raise self._failure(LLMTimeout(reason), attempt)
             log.warning(
-                "LLM attempt %d/%d failed (%s); retrying in %.2fs", attempt, self._max_attempts, reason, wait
+                "LLM attempt %d/%d failed (%s); retrying in %.2fs", attempt, s.llm_max_attempts, reason, wait
             )
             await asyncio.sleep(wait)
         raise AssertionError("unreachable: the last attempt always returns or raises")
 
     async def _call(self, system: str, user: str) -> anthropic.types.Message:
-        """Make one API call.
-
-        messages.create with output_config.format is used instead of messages.parse: parse validates the
-        JSON inside the call, so a cut-off or refused reply would surface only as a validation error.
-        """
+        """Make one API call."""
+        # create + output_config.format rather than parse: parse validates the JSON inside the call, so a
+        # cut-off or refused reply would surface only as a validation error.
         return await self._client.messages.create(
-            model=self._model,
-            max_tokens=self._max_output_tokens,
+            model=self._settings.anthropic_model,
+            max_tokens=self._settings.llm_max_output_tokens,
             system=system,
             messages=[{"role": "user", "content": user}],
-            output_config={"effort": self._effort, "format": self._format},
+            output_config={"effort": self._settings.anthropic_effort, "format": self._format},
         )
 
     def _failure(self, error: LLMError, attempts: int) -> LLMError:
@@ -263,7 +197,7 @@ def build_llm_client(settings: Settings) -> LLMClient:
         settings: The service settings; ANTHROPIC_API_KEY must be set.
 
     Returns:
-        An LLMClient whose SDK client has its own retries turned off.
+        An LLMClient that makes every retry decision itself.
 
     Raises:
         RuntimeError: If ANTHROPIC_API_KEY is not set.
@@ -271,6 +205,7 @@ def build_llm_client(settings: Settings) -> LLMClient:
     key = settings.anthropic_api_key
     if key is None or not key.get_secret_value():
         raise RuntimeError(MISSING_KEY_MESSAGE)
+    # max_retries=0: the SDK must not retry on its own, so no retry can run past the request deadline.
     client = AsyncAnthropic(api_key=key.get_secret_value(), max_retries=0)
     return LLMClient(client, settings)
 
@@ -288,15 +223,12 @@ _SMOKE_USER = (
 
 
 async def _smoke() -> None:
-    """Send the fixed smoke request and print the reply, attempts and time taken."""
+    """Send the fixed smoke request and print the reply and the time taken."""
     settings = get_settings()
     client = build_llm_client(settings)
     start = time.monotonic()
-    reply, attempts = await client._generate(
-        _SMOKE_SYSTEM, _SMOKE_USER, Deadline(settings.request_deadline_seconds)
-    )
+    reply = await client.generate(_SMOKE_SYSTEM, _SMOKE_USER, Deadline(settings.request_deadline_seconds))
     print(reply.model_dump_json(indent=2))
-    print(f"attempts: {attempts}")
     print(f"seconds: {time.monotonic() - start:.2f}")
 
 

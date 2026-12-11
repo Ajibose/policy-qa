@@ -77,7 +77,7 @@ def test_overloaded_then_success_retries_once(caplog):
     assert messages.calls == 2
     retries = [r for r in caplog.records if r.levelno == logging.WARNING]
     assert len(retries) == 1
-    assert "overloaded" in retries[0].getMessage()
+    assert "http_529" in retries[0].getMessage()
 
 
 def test_auth_error_is_not_retried():
@@ -86,7 +86,7 @@ def test_auth_error_is_not_retried():
     with pytest.raises(LLMUnavailable) as err:
         asyncio.run(client.generate("system", "user", Deadline(50)))
 
-    assert err.value.reason == "auth"
+    assert err.value.reason == "http_401"
     assert messages.calls == 1
 
 
@@ -96,7 +96,7 @@ def test_transient_errors_stop_after_max_attempts():
     with pytest.raises(LLMUnavailable) as err:
         asyncio.run(client.generate("system", "user", Deadline(50)))
 
-    assert err.value.reason == "server_error"
+    assert err.value.reason == "http_503"
     assert messages.calls == _settings().llm_max_attempts
 
 
