@@ -2,7 +2,7 @@ import pytest
 
 from app.config import PROJECT_ROOT, ChunkingConfig
 from app.ingest import build_chunks, load_corpus
-from app.retrieval import BM25Index, tokenize
+from app.keyword_search import BM25Index, tokenize
 
 # ---------- tokenize ----------
 
