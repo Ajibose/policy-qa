@@ -31,6 +31,8 @@ GOOD_OUTCOMES = {"correct", "correct_refusal"}
 # How deep ranks are looked up: the reranker only reorders the top RERANK_CANDIDATES hybrid results, so
 # a rank below that would not be a reranked rank.
 UNRERANKED_DEPTH = 20
+# Fixed retrieval cut-offs for the search-only table, so it does not change with TOP_K.
+SEARCH_CUTOFFS = (3, 5, 7)
 
 
 # --- Rubric and fact matching -------------------------------------------------------------------------
@@ -420,7 +422,6 @@ def run_search_only() -> None:
     from app.retrieval import HybridRetriever
 
     settings = get_settings()
-    top_k = settings.top_k
     rubric = load_rubric()
     questions = [q for q in _read_questions(EVAL_DIR / "test_questions.csv") if not rubric[q["id"]].refuse]
     documents = load_corpus(settings.policy_dir)
@@ -466,11 +467,13 @@ def run_search_only() -> None:
     table: list[dict[str, str]] = []
     rank_rows: list[dict[str, str]] = []
     for name, search, chunks_by_id in configurations:
-        all_in_top_k = at_rank_1 = 0
+        at_rank_1 = 0
+        all_in_top = dict.fromkeys(SEARCH_CUTOFFS, 0)
         for q in questions:
             expected = rubric[q["id"]].sections
             ranks = section_ranks(search(q["question"]), chunks_by_id, expected)
-            all_in_top_k += all(r is not None and r <= top_k for r in ranks.values())
+            for n in SEARCH_CUTOFFS:
+                all_in_top[n] += all(r is not None and r <= n for r in ranks.values())
             at_rank_1 += any(r == 1 for r in ranks.values())
             for section, rank in ranks.items():
                 rank_rows.append(
@@ -484,8 +487,8 @@ def run_search_only() -> None:
         table.append(
             {
                 "configuration": name,
-                f"all_expected_in_top_{top_k}": str(all_in_top_k),
                 "expected_at_rank_1": str(at_rank_1),
+                **{f"all_in_top_{n}": str(all_in_top[n]) for n in SEARCH_CUTOFFS},
                 "questions": str(len(questions)),
             }
         )
@@ -493,11 +496,12 @@ def run_search_only() -> None:
     _write_csv(EVAL_DIR / "retrieval_comparison.csv", list(table[0]), table)
     _write_csv(EVAL_DIR / "retrieval_ranks.csv", ["id", "configuration", "section", "rank"], rank_rows)
 
-    print(f"\nanswerable official questions: {len(questions)}, TOP_K: {top_k}\n")
-    print(f"{'configuration':<40} {'all in top ' + str(top_k):>13} {'at rank 1':>10}")
+    print(f"\nanswerable official questions: {len(questions)}\n")
+    header = "".join(f"{'all in top ' + str(n):>13}" for n in SEARCH_CUTOFFS)
+    print(f"{'configuration':<40} {'at rank 1':>10}{header}")
     for row in table:
-        in_top_k = row[f"all_expected_in_top_{top_k}"]
-        print(f"{row['configuration']:<40} {in_top_k:>13} {row['expected_at_rank_1']:>10}")
+        cells = "".join(f"{row[f'all_in_top_{n}']:>13}" for n in SEARCH_CUTOFFS)
+        print(f"{row['configuration']:<40} {row['expected_at_rank_1']:>10}{cells}")
     print("\nwrote eval/retrieval_comparison.csv, eval/retrieval_ranks.csv")
 
 
