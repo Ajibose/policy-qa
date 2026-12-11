@@ -20,17 +20,18 @@ Effort = Literal["low", "medium", "high", "xhigh", "max"]
 REQUEST_DEADLINE_SECONDS = 50.0
 # Longest single model call, so a slow attempt still leaves time for a retry within the deadline.
 LLM_CALL_TIMEOUT_SECONDS = 20.0
-# No attempt starts with less time than this; a shorter call would rarely finish.
+# No attempt starts with less time than this. A typical call takes about 3 s, so this is a margin above it.
 LLM_MIN_CALL_SECONDS = 5.0
 # Model calls per request: the first try and up to two retries of transient errors.
 LLM_MAX_ATTEMPTS = 3
-# Room for a short answer and its citation labels, with headroom so replies are not cut off.
+# Covers the model's thinking as well as the short JSON reply; set with headroom so replies are not cut off.
 LLM_MAX_OUTPUT_TOKENS = 2048
 # Longer sections are split into windows; must stay under the embedding model's 512-token limit.
 MAX_SECTION_WORDS = 300
 # Window size for the size-based baseline and for documents without sections.
 CHUNK_WINDOW_WORDS = 120
-# Words repeated between consecutive windows, so a sentence cut at a boundary keeps its context.
+# Words repeated between consecutive windows, so sentences near a window boundary appear in both windows
+# with their neighbours. Windows never cut a sentence.
 CHUNK_OVERLAP_WORDS = 20
 # Local embedding model (fastembed, ONNX), pinned so the index does not change under us.
 EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
@@ -42,7 +43,8 @@ RERANKER_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"
 RETRIEVAL_CANDIDATES = 20
 # RRF constant k in 1 / (k + position); a larger k flattens the gap between high and low positions.
 RRF_K = 60
-# Hybrid results the cross-encoder scores; reranking more costs time for little gain.
+# Hybrid results the cross-encoder scores (twice TOP_K). Not tuned; more candidates add reranking time per
+# request.
 RERANK_CANDIDATES = 10
 
 
