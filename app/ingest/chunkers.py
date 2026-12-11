@@ -121,8 +121,16 @@ def _structure_drafts(doc: Document, config: ChunkingConfig) -> list[_Draft]:
     return drafts
 
 
-def _section_spans(doc: Document) -> list[tuple[str, int, int]]:
-    """(section, start, end) for the header, every section and body_span, in document order."""
+def section_spans(doc: Document) -> list[tuple[str, int, int]]:
+    """List the spans of a document that belong to a citable section.
+
+    Args:
+        doc: A parsed document.
+
+    Returns:
+        (section, start, end) for the header ("0"), every "## " section body and body_span (""), in
+        document order. Heading lines and text outside these spans belong to no section.
+    """
     spans: list[tuple[str, int, int]] = []
     if doc.header_span:
         spans.append((HEADER_SECTION, *doc.header_span))
@@ -134,7 +142,7 @@ def _section_spans(doc: Document) -> list[tuple[str, int, int]]:
 
 def _size_drafts(doc: Document, config: ChunkingConfig) -> list[_Draft]:
     """Fixed windows over everything after the H1; each records the sections it overlaps."""
-    spans = _section_spans(doc)
+    spans = section_spans(doc)
     windows = split_windows(
         doc.raw, doc.content_start, len(doc.raw), config.window_words, config.overlap_words
     )
