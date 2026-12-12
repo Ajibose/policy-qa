@@ -19,8 +19,10 @@ logging.basicConfig(
     level=settings.log_level.upper(),
     format="%(asctime)s %(levelname)s %(name)s: %(message)s",
 )
-# The HTTP client logs one INFO line per model call; the answer step already logs one line per question.
+# The HTTP clients log one INFO line per request: httpx2 for every model call (the answer step already
+# logs one line per question) and httpx for every file fetched during the model download on first start.
 logging.getLogger("httpx2").setLevel(logging.WARNING)
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 log = logging.getLogger(__name__)
 
