@@ -316,6 +316,8 @@ only worked 7 times out of 10 and led to the fix that worked every time.
 I wrote the evaluation rubric, ran the experiments behind every number in this README, and read every
 answer in the final run. The commit history shows the project being built step by step.
 
+Where it failed, what I would improve and known limitations: [WRITEUP.md](WRITEUP.md).
+
 ## Results summary
 
 Final run (`claude-haiku-5-5`, effort `low`, 7 results per question), from
