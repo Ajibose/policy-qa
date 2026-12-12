@@ -289,7 +289,7 @@ docs/              API contract and project brief
   such questions into standalone sub-questions, using a call to an LLM which would make both sub-question carry the context of the other part before searching, which I haven't built.
 - **Answer style.** Answers are correct on facts and citations, but some add information nobody asked
   for (for example payroll timing on a "by when?" question), and a few assume a detail instead of
-  covering both cases (one answer assumed a NGN 90,000 stay was for one night).
+  covering both cases (the gift answer assumes the gift isn't cash or a voucher).
 - **Cross-references** between policies ("claimed under the Expense Reimbursement Policy") are recorded
   but not followed during search. In testing, search found the linked document on its own.
 - **Section `"0"`** is my convention for the header block. The contract describes sections as numbers
