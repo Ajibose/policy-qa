@@ -317,6 +317,7 @@ I wrote the evaluation rubric, ran the experiments behind every number in this R
 answer in the final run. The commit history shows the project being built step by step.
 
 Where it failed, what I would improve and known limitations: [WRITEUP.md](WRITEUP.md).
+Demo video (3 min): https://www.youtube.com/watch?v=Rjpq2jlsgr8
 
 ## Results summary
 
