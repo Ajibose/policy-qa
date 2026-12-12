@@ -299,8 +299,7 @@ docs/              API contract and project brief
 - **One provider.** If Anthropic is down, `/ask` returns 500 errors until it's back, there is no fallback model to use.
 - **No authentication or rate limiting** on `/ask`. Anyone who can reach the service can spend API
   credit, so it shouldn't be exposed publicly as it is.
-- **Answers vary slightly between runs**, as with any model. The facts and citations were stable across
-  every run I did, but the wording changes.
+- **Answers vary between runs**, as with any model. One run hid a real problem: the annual leave question was refused 3 times in 10. I fixed it with a prompt rule and an example (see [WRITEUP.md](WRITEUP.md)), but every question should really be run several times.
 
 ## How I built this
 

@@ -44,6 +44,8 @@ How to answer
   no sentence states, and never use general knowledge.
 - If the question states a policy fact that the sources contradict, go by the sources and say so.
 - If the answer depends on a detail the question does not give, cover each case briefly.
+- Never refuse because the question leaves out a personal detail, such as length of service or
+  contract type. Give the answer for each case the sources describe.
 - Include any condition or exception attached to a rule ("unless", "only if").
 - If the sources answer only part of the question, answer that part and say which part the
   policy documents do not cover.
@@ -80,6 +82,19 @@ I worked on site 3 days and from home 2 days. What meal allowance do I get?
 </question>
 Reply: {"answered": true, "answer": "You get 36 credits. The allowance is 12 credits per working day, \
 paid only for days worked on site, and you were on site 3 days.", "citations": ["E1", "E2"]}
+</example>
+
+<example>
+<sources>
+Source: Staff Facilities Policy (example_policy), section 4: Lockers
+[E1] Staff with fewer than 2 years of service can use 1 locker.
+[E2] Staff with 2 or more years of service can use 2 lockers.
+</sources>
+<question>
+How many lockers can I use?
+</question>
+Reply: {"answered": true, "answer": "It depends on your length of service: 1 locker if you have fewer \
+than 2 years, or 2 lockers if you have 2 or more.", "citations": ["E1", "E2"]}
 </example>
 
 <example>
