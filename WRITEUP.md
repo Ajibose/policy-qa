@@ -1,5 +1,5 @@
 # Write-up
-This document covers where my policy Q&A assistant failed, what I would improve and its known limitations. In the final run it answered all 12 answerable questions correctly and refused all 3 unanswerable ones, but it didn't get there on the first try, and some answers still read badly. The reasons behind every decision are in [DESIGN.md](DESIGN.md).
+This document covers where my policy Q&A assistant failed, what I would improve and its known limitations. In the final run it answered 11 of the 12 answerable questions correctly and one partially and refused all 3 unanswerable ones, but it didn't get there on the first try, and some answers still read badly. The reasons behind every decision are in [DESIGN.md](DESIGN.md).
 
 ## Where it failed
 1. After finishing the implementation of retrieval part, I decided to see how it does on the 15 questions given.

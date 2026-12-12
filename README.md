@@ -326,11 +326,11 @@ Final run (`claude-haiku-5-5`, effort `low`, 7 results per question), from
 
 | | Count |
 |---|---|
-| **Correct answers** | **12** of the 12 answerable questions |
+| **Correct answers** | **11** of the 12 answerable questions |
 | **Correct refusals** | **3** of the 3 unanswerable questions |
-| **Failures** | **0** |
+| **Failures** | **1** (question 11, partially correct) |
 
-Failures counts every other outcome: partially correct, incorrect, wrong refusal and missed refusal. There were none of any.
+Failures counts every other outcome: partially correct, incorrect, wrong refusal and missed refusal. The one failure is question 11: it gave the limit and both approval rules, but said the claim amount wasn't stated instead of applying the NGN 50,000 rule to the NGN 70,000 in the question. It does this about 2 times in 10, and it happened in this run (see WRITEUP.md).
 
 These counts are from one run. Before the last prompt fix, question 1 was refused 3 times in 10 runs; after it, it was answered 10 times out of 10 (see WRITEUP.md).
 
