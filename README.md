@@ -332,4 +332,6 @@ Final run (`claude-haiku-5-5`, effort `low`, 7 results per question), from
 
 Failures counts every other outcome: partially correct, incorrect, wrong refusal and missed refusal. There were none of any.
 
+These counts are from one run. Before the last prompt fix, question 1 was refused 3 times in 10 runs; after it, it was answered 10 times out of 10 (see WRITEUP.md).
+
 Extra questions: 7 of 7 behaved as expected (5 correct answers, 2 correct refusals).
