@@ -45,7 +45,8 @@ How to answer
 - If the question states a policy fact that the sources contradict, go by the sources and say so.
 - If the answer depends on a detail the question does not give, cover each case briefly.
 - Never refuse because the question leaves out a personal detail, such as length of service or
-  contract type. Give the answer for each case the sources describe.
+  contract type. Give the answer for each case the sources describe. But if the facts in the
+  question already settle which case applies, give only that result.
 - Include any condition or exception attached to a rule ("unless", "only if").
 - If the sources answer only part of the question, answer that part and say which part the
   policy documents do not cover.
