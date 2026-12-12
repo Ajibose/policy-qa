@@ -159,7 +159,7 @@ Where it hurt:
 
 Its scores also can't be used to decide when to refuse. The pension question has no answer in the policies, yet its top score (−2.75) was higher than the score of the correct answer to the laptop question (−8.86). The scores only mean something compared with other chunks for the same question.
 
-Overall, the reranker doesn't change what gets into the top 5: with or without it, every required section was in the top 5 for 11 of the 12 answerable questions. It does improve the order, putting the best section first for 11 questions instead of 10. I kept it on for now, because it fixes the order where merging gets it wrong, and it can be switched off with `RERANK_ENABLED`. The final decision will come from the evaluation, by comparing how many answers are correct with it on and off.
+Overall, the reranker doesn't change what gets into the top 5: with or without it, every required section was in the top 5 for 11 of the 12 answerable questions. It does improve the order, putting the best section first for 11 questions instead of 10. I kept it on for now, because it fixes the order where merging gets it wrong, and it can be switched off with `RERANK_ENABLED`. I then ran the full evaluation with it off, with 7 results per question: 12 correct answers, 3 correct refusals and all 7 extra questions right, the same as with it on. With 7 results the right sections reach the model either way, so on these questions it doesn't change the outcome. I kept it on because it still puts the best section first more often, and that section goes at the top of the prompt.
 
 ## Things I found and my proposed fixes
 ### Questions with two parts
