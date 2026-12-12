@@ -189,7 +189,7 @@ What I take from it:
 
 ### What the evaluation changed
 
-The final results took two fixes, and both are in the commit history with the runs before and after.
+The final results took three fixes, and all of them are in the commit history with the runs before and after.
 
 1. **Self-corrections in answers.** On the certification question, the model sometimes checked the
    conditions out loud inside the answer ("…Wait: the cost is above NGN 200,000…"). Raising the effort
@@ -198,7 +198,12 @@ The final results took two fixes, and both are in the commit history with the ru
    conditions first took clean answers from 2 of 9 to 10 of 10. A full regression run showed no lost
    facts on any other question.
 2. **The hotel question** went from half answered to fully answered by sending 7 results instead of 5
-   (see above).
+   (see above). In the run I submitted it hedged on who approves instead, the side effect described in 3.
+3. **Annual leave refusals.** Run 10 times, question 1 was refused 3 times and "How many days of annual
+   leave do I get?" 8 times. A prompt rule to cover each case instead of refusing, with an invented example,
+   took both to 10 of 10, and every refusal still held. It made the hotel question say approval "depends"
+   on the claim amount 9 times in 10, so a second rule to give only the case the question settles brought
+   that down to 2 in 10.
 
 ## Configuration
 

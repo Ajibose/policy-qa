@@ -290,7 +290,7 @@ Writing the rubric meant deciding what "correct" means for each question. For "H
 
 When an answer misses something, the notes column says why, using the search ranks. For example: "05_expense_reimbursement_policy#3 not cited; retrieval ranked it 6th, only the top 5 are sent to the model". The script also writes eval/review.md with every answer and every quote, because results.csv only shows doc_id#section, and a quote from the wrong sentence in the right section would look fine there.
 
-I didn't use a second model to grade the answers. The contract asks for my judgement, and 22 questions is few enough to read myself, which I did for the final run. The one rule I set for the rubric is that it only changes to fix a check that was wrong, never to hide an answer that was wrong.
+I didn't use a second model to grade the answers. The contract asks for my judgement, and 22 questions is few enough to read myself, which I did for the final run. In the run I submitted, I overrode one outcome by hand: question 11 passed the rubric, but it said who approves "depends" on the claim amount, so I marked it partially correct. The one rule I set for the rubric is that it only changes to fix a check that was wrong, never to hide an answer that was wrong.
 
 The search comparison first counted how many questions had all their sections within TOP_K results. When I raised TOP_K to 7, every setup scored 12 out of 12 and the table stopped showing any difference, even though the search hadn't changed. So it now reports fixed cut-offs (top 3, top 5 and top 7) that don't move with the setting.
 
