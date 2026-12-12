@@ -329,4 +329,6 @@ Final run (`claude-haiku-5-5`, effort `low`, 7 results per question), from
 | **Correct refusals** | **3** of the 3 unanswerable questions |
 | **Failures** | **0** |
 
+Failures counts every other outcome: partially correct, incorrect, wrong refusal and missed refusal. There were none of any.
+
 Extra questions: 7 of 7 behaved as expected (5 correct answers, 2 correct refusals).
