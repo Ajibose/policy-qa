@@ -155,9 +155,7 @@ which questions must be refused. It writes:
 - [`eval/extra_results.csv`](eval/extra_results.csv): the extra questions
 - [`eval/review.md`](eval/review.md): every answer with its quotes, for review
 
-The outcomes come from the rubric, but I read every answer in the final run myself. The rubric only
-changes to fix a check that was wrong, never to hide a wrong answer. Answers vary slightly between runs,
-so `results.csv` records the run I submitted.
+The outcomes come from the rubric, but I read every answer in the final run myself. I marked question 11 partially correct by hand, because the rubric only checks that both approvers are named. The rubric only changes to fix a check that was wrong, never to hide a wrong answer. Answers vary slightly between runs, so `results.csv` records the run I submitted.
 
 The extra questions each test one behaviour: a question that crosses two documents, a near miss (visa
 costs, which no policy covers), two prompt-injection attempts, a false fact stated as true, a partly
